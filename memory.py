@@ -12,6 +12,10 @@ from pathlib import Path
 NOTES = Path(__file__).resolve().parent / "notes"
 K1, B = 1.5, 0.75  # BM25 经典参数：词频饱和度 / 长度归一化强度
 
+# 知识库白名单：日报/周报是知识本体，user_profile 是 Agent 的记忆（必须可检索）；
+# 博客稿/简历稿/台账不进库——满篇 MCP 字样的非知识文档会污染排名（Day17 哨兵案）
+KB_FILES = ("day*.md", "week*.md", "user_profile.md")
+
 
 def tokenize(text):
     """字符 bigram：'上下文管理' → ['上下','下文','文管','管理']
@@ -27,9 +31,10 @@ def chunk_file(path):
 
 
 def build_index():
-    """建库：所有日报切块 → [{source, text, tf(词频表)}]"""
+    """建库：白名单内文档切块 → [{source, text, tf(词频表)}]"""
     index = []
-    for f in sorted(NOTES.glob("*.md")):
+    files = sorted(p for pat in KB_FILES for p in NOTES.glob(pat))
+    for f in files:
         for chunk in chunk_file(f):
             index.append({"source": f.name, "text": chunk,
                           "tf": Counter(tokenize(chunk))})
@@ -44,7 +49,7 @@ def get_index():
     """指纹感知的惰性缓存：知识库一变自动重建（Agent 写入新档案立即生效）"""
     global _INDEX, _STAMP
     stamp = tuple(sorted((f.name, round(f.stat().st_mtime, 3))
-                         for f in NOTES.glob("*.md")))
+                         for pat in KB_FILES for f in NOTES.glob(pat)))
     if _INDEX is None or stamp != _STAMP:
         _INDEX = build_index()
         _STAMP = stamp
