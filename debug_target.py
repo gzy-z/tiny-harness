@@ -20,3 +20,12 @@ def max_value(nums):
         if n > best:
             best = n
     return best
+
+def top_k(nums, k):
+    """返回列表中最大的 k 个数（降序排列）
+
+    Args:
+        nums: 非空数字列表
+        k: 取几个，1 <= k <= len(nums)
+    """
+    return sorted(nums, reverse=True)[:k - 1]

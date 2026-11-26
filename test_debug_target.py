@@ -4,7 +4,7 @@
 不是产品哨兵（21 绿不容污染）。
 """
 
-from debug_target import is_palindrome ,max_value
+from debug_target import is_palindrome ,max_value,top_k
 
 
 def test_plain_palindrome():
@@ -18,3 +18,6 @@ def test_palindrome_ignore_case():
 
 def test_max_value_negative():
     assert max_value([-5, -2, -9]) == -2
+
+def test_top_k():
+    assert top_k([5, 1, 9, 3], 2) == [9, 5]
