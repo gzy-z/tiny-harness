@@ -7,6 +7,7 @@
 
 import subprocess
 import sys
+from pathlib import Path
 
 from llm import MODEL  # noqa: F401  (组合根惯例：模型声明在此)
 from loop import run_loop
@@ -29,7 +30,7 @@ def run_tests(target=""):
 
 
 DEBUG_TOOLS = [t for t in TOOLS if t["function"]["name"] in
-               ("read_file", "str_replace", "list_dir", "now", "search_memory")]
+               ("read_file", "write_file", "str_replace", "list_dir", "now", "search_memory")]
 DEBUG_TOOLS.append(tool_to_schema(run_tests))
 TOOL_FUNCS["run_tests"] = run_tests
 
@@ -43,6 +44,43 @@ SYSTEM_PROMPT = (
 )
 
 MAX_DEBUG_ROUNDS = 3   # 外壳轮次上限（每轮内部引擎还有自己的预算）
+
+SYMPTOM_PROMPT = (
+    "你是调试专家，按两阶段工作：\n"
+    "阶段一（复现）：根据用户的症状描述，用 write_file 创建 test_repro.py，"
+    "写一个最小复现测试（只断言正确期望值，不猜内部实现），"
+    "然后 run_tests 跑它确认是红的——红 = 症状复现成功。\n"
+    "阶段二（修复）：定位源码 bug，最小修改修复，run_tests 直到复现测试全绿。\n"
+    "铁律：测试是唯一裁判；只修源码，禁止改复现测试的期望值（那是作弊）；"
+    "修完跑全量哨兵确认没弄坏别的。"
+)
+
+
+def symptom_mode(symptom):
+    """症状模式：症状描述进 → Agent 自己造复现测试 → 修到绿（TDD 式调试）"""
+    dirty = subprocess.run(["git", "status", "--porcelain"],
+                           capture_output=True, text=True).stdout.strip()
+    if dirty:
+        print("⛔ 工作区不干净，先 commit 或 stash：")
+        print(dirty[:300])
+        return
+
+    messages = [{"role": "system", "content": SYMPTOM_PROMPT},
+                {"role": "user", "content": f"症状：{symptom}\n请先复现，再修复。"}]
+    run_loop(messages, DEBUG_TOOLS, max_rounds=16)
+
+    # 终审：复现测试存在且绿 + 全量哨兵绿（外壳不采信模型自述）
+    print("\n———— 外壳终审 ————")
+    if not Path("test_repro.py").exists():
+        print("❌ 未创建复现测试 test_repro.py")
+        return
+    repro = run_pytest("test_repro.py")
+    full = run_pytest("")
+    print(f"复现测试：{'✅ 绿' if is_green(repro) else '❌ 仍红'}")
+    print(f"全量哨兵：{'✅ 绿' if is_green(full) else '❌ 红'}")
+    if is_green(repro) and is_green(full):
+        print("🎉 症状模式闭环成功：症状 → 复现（红）→ 修复（绿）。git diff 看手术：")
+        subprocess.run(["git", "diff"])
 
 
 def run_pytest(target):
@@ -91,4 +129,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) > 1 and sys.argv[1] == "--bug":
+        symptom_mode(" ".join(sys.argv[2:]))
+    else:
+        main()
