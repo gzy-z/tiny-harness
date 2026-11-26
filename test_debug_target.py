@@ -4,7 +4,7 @@
 不是产品哨兵（21 绿不容污染）。
 """
 
-from debug_target import is_palindrome
+from debug_target import is_palindrome ,max_value
 
 
 def test_plain_palindrome():
@@ -15,3 +15,6 @@ def test_plain_palindrome():
 def test_palindrome_ignore_case():
     # docstring 承诺"忽略大小写"（红——bug 现场）
     assert is_palindrome("Aa") is True
+
+def test_max_value_negative():
+    assert max_value([-5, -2, -9]) == -2
