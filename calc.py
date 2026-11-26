@@ -10,6 +10,19 @@ def average(nums):
     return sum(nums) / len(nums)
 
 
+def in_range(n, lo, hi):
+    """判断 n 是否在闭区间 [lo, hi] 内（含两端）
+
+    例：in_range(5, 1, 5) 为 True——5 就是右端点。
+
+    Args:
+        n: 数值
+        lo: 下界
+        hi: 上界
+    """
+    return lo <= n < hi
+
+
 def percentile(nums, p):
     """返回第 p 百分位的值（线性插值法）
 
