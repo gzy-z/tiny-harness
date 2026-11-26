@@ -11,14 +11,46 @@
   header { padding: 10px 16px; border-bottom: 1px solid #30363d; color: #58a6ff; }
   #status { color: #8b949e; }
   #log { flex: 1; overflow-y: auto; padding: 16px; }
-  .msg { margin: 6px 0; white-space: pre-wrap; word-break: break-word; }
+  .msg { margin: 8px 0; white-space: pre-wrap; word-break: break-word; }
   .user { color: #7ee787; }
-  .assistant { color: #e6edf3; }
-  .round { color: #484f58; }
-  .tool_call { color: #d2a8ff; }
-  .tool_result { color: #8b949e; }
   .warn, .error { color: #f0883e; }
-  .think { color: #8b949e; font-style: italic; }
+
+  /* ---- 折叠块：思考流式展开收尾收起；工具日志默认收起 ---- */
+  details.fold { border: 1px solid #21262d; border-radius: 8px;
+                 margin: 10px 0; background: #0f141b; }
+  details.fold summary { cursor: pointer; padding: 7px 12px; color: #8b949e;
+                         font-size: 13px; list-style: none; user-select: none; }
+  details.fold summary::before { content: "▸ "; }
+  details.fold[open] summary::before { content: "▾ "; }
+  details.fold .body { padding: 4px 14px 10px; font-size: 13px;
+                       color: #8b949e; font-style: italic;
+                       white-space: pre-wrap; word-break: break-word; }
+  #toolbox .tl { padding: 2px 0; font-size: 12.5px; }
+  .tl.tool_call { color: #d2a8ff; font-style: normal; }
+  .tl.tool_result { color: #768390; }
+  .tl.round { color: #484f58; }
+
+  /* ---- 代码块卡片：深底 + 语言标签 + 复制按钮 ---- */
+  .codecard { border: 1px solid #30363d; border-radius: 8px; margin: 10px 0;
+              background: #161b22; overflow: hidden; }
+  .codehead { display: flex; justify-content: space-between; align-items: center;
+              padding: 5px 12px; background: #1c2129; border-bottom: 1px solid #30363d; }
+  .codehead span { color: #58a6ff; font-size: 12px; }
+  .copy { background: #21262d; color: #8b949e; border: 1px solid #30363d;
+          border-radius: 5px; padding: 2px 10px; cursor: pointer;
+          font-family: inherit; font-size: 12px; }
+  .copy:hover { color: #e6edf3; border-color: #8b949e; }
+  .codecard pre { padding: 10px 14px; overflow-x: auto; font-size: 13px;
+                  line-height: 1.5; color: #e6edf3; }
+  .answer code, .mdline code { background: #1c2129; border: 1px solid #30363d;
+           border-radius: 4px; padding: 1px 5px; font-size: 0.92em; }
+  .answer { line-height: 1.65; }
+  .mdline { margin: 4px 0; }
+  .answer h2, .answer h3, .answer h4 { margin: 12px 0 6px; color: #e6edf3; }
+  .answer h2 { font-size: 1.15em; } .answer h3 { font-size: 1.08em; }
+  .answer blockquote { border-left: 3px solid #30363d; padding-left: 10px;
+                       color: #8b949e; margin: 6px 0; }
+
   #bar { display: flex; padding: 12px; border-top: 1px solid #30363d; gap: 8px; }
   input { flex: 1; background: #161b22; color: #e6edf3; border: 1px solid #30363d;
           border-radius: 6px; padding: 10px; font-family: inherit; }
@@ -39,6 +71,7 @@
 const log = document.getElementById("log");
 const q = document.getElementById("q");
 const status = document.getElementById("status");
+let thinkBox = null, toolBox = null;   // 本轮的折叠块引用
 
 function add(cls, text) {
   const d = document.createElement("div");
@@ -47,6 +80,79 @@ function add(cls, text) {
   log.appendChild(d);
   log.scrollTop = log.scrollHeight;   // 自动滚到底
 }
+
+/* ---- 折叠思考：流式中展开，final 时收起并改名 ---- */
+function thinkStream(text) {
+  if (!thinkBox) {
+    thinkBox = document.createElement("details");
+    thinkBox.className = "fold"; thinkBox.open = true;
+    thinkBox.innerHTML = '<summary>✻ 思考中…</summary><div class="body"></div>';
+    log.appendChild(thinkBox);
+  }
+  thinkBox.querySelector(".body").textContent += text;
+  log.scrollTop = log.scrollHeight;
+}
+
+/* ---- 工具执行日志：默认收起，过程不再刷屏 ---- */
+function toolLog(kind, text) {
+  if (!toolBox) {
+    toolBox = document.createElement("details");
+    toolBox.className = "fold";
+    toolBox.id = "toolbox";
+    toolBox.innerHTML = '<summary>⚙ 工具执行</summary><div class="body"></div>';
+    log.appendChild(toolBox);
+  }
+  const line = document.createElement("div");
+  line.className = "tl " + kind;
+  line.textContent = text;
+  toolBox.querySelector(".body").appendChild(line);
+  if (text.startsWith("模型点菜")) {
+    const n = toolBox.querySelectorAll(".tl.tool_call").length;
+    toolBox.querySelector("summary").textContent = `⚙ 工具执行（${n} 次调用）`;
+  }
+  log.scrollTop = log.scrollHeight;
+}
+
+/* ---- 极简 Markdown 渲染（先转义再标记：代码卡片/标题/粗体/行内码/引用） ---- */
+function renderMarkdown(src) {
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const out = [];
+  let inCode = false, lang = "", code = [];
+  for (const raw of src.split("\n")) {
+    const line = esc(raw);
+    if (line.startsWith("```")) {
+      if (!inCode) { inCode = true; lang = line.slice(3).trim() || "text"; code = []; }
+      else {
+        out.push(`<div class="codecard"><div class="codehead"><span>${lang}</span>` +
+                 `<button class="copy">复制</button></div><pre>${code.join("\n")}</pre></div>`);
+        inCode = false;
+      }
+      continue;
+    }
+    if (inCode) { code.push(line); continue; }
+    let l = line;
+    if (/^### /.test(l)) l = `<h4>${l.slice(4)}</h4>`;
+    else if (/^## /.test(l)) l = `<h3>${l.slice(3)}</h3>`;
+    else if (/^# /.test(l)) l = `<h2>${l.slice(2)}</h2>`;
+    else if (/^> /.test(l)) l = `<blockquote>${l.slice(2)}</blockquote>`;
+    l = l.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+    l = l.replace(/`([^`]+)`/g, "<code>$1</code>");
+    out.push(`<div class="mdline">${l || "&nbsp;"}</div>`);
+  }
+  if (inCode) out.push(`<div class="codecard"><pre>${code.join("\n")}</pre></div>`);  // 未闭合兜底
+  return out.join("");
+}
+
+/* ---- 复制按钮（事件委托：一个监听器管所有代码卡片） ---- */
+log.addEventListener("click", e => {
+  if (e.target.classList.contains("copy")) {
+    const pre = e.target.closest(".codecard").querySelector("pre");
+    navigator.clipboard.writeText(pre.textContent).then(() => {
+      e.target.textContent = "已复制";
+      setTimeout(() => e.target.textContent = "复制", 1500);
+    });
+  }
+});
 
 function typewrite(cls, text) {
   // 打字机：同类续写同一个元素（每个字新建 div 会炸 DOM），换类先关门
@@ -65,12 +171,18 @@ function typewrite(cls, text) {
 }
 
 function closeTypewriter(fallbackText) {
-  // final 兜底：本轮没打过字（如预算耗尽的打捞文本）才整段显示，防与打字机重复
   const last = log.lastChild;
-  if (last && last.dataset.tw && !last.dataset.done) {
+  if (last && last.dataset.tw === "answer" && !last.dataset.done) {
     last.dataset.done = "1";
-  } else {
-    add("assistant", fallbackText);
+    last.innerHTML = renderMarkdown(last.textContent);   // 打字流收尾 → 富文本重渲染
+  } else if (!last || !last.dataset.tw) {
+    add("answer", "");
+    log.lastChild.className = "msg answer";              // 无打字流的兜底也走富文本
+    log.lastChild.innerHTML = renderMarkdown(fallbackText);
+  }
+  if (thinkBox) {                                        // 思考块收起改名
+    thinkBox.open = false;
+    thinkBox.querySelector("summary").textContent = "✻ 已深度思考";
   }
 }
 
@@ -79,6 +191,7 @@ async function send() {
   if (!text) return;
   q.value = "";
   add("user", "> " + text);
+  thinkBox = null; toolBox = null;                       // 新一轮新折叠块
   status.textContent = "思考中…";
   const resp = await fetch("/chat", {
     method: "POST",
@@ -98,11 +211,12 @@ async function send() {
       if (!p.startsWith("data: ")) continue;
       const ev = JSON.parse(p.slice(6));
       if (ev.kind === "final") closeTypewriter(ev.text);
-      else if (ev.kind === "think") typewrite("think", ev.text);
+      else if (ev.kind === "think") thinkStream(ev.text);
       else if (ev.kind === "answer") typewrite("answer", ev.text);
+      else if (["round", "tool_call", "tool_result"].includes(ev.kind)) toolLog(ev.kind, ev.text);
       else if (ev.kind === "done") status.textContent = "空闲";
       else if (ev.kind === "error") { add("error", "⚠️ " + ev.text); status.textContent = "空闲"; }
-      else add(ev.kind, ev.text);        // round / tool_call / tool_result / warn 各自配色
+      else add(ev.kind, ev.text);        // warn 等外露
     }
   }
   status.textContent = "空闲";           // 流断/收尾统一归位，防卡"思考中"
