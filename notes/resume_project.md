@@ -21,6 +21,8 @@
 5. 评测 → 方差七连跑（33→-30→58）、黑匣子验尸冤案（出题人错）、病毒注在防线外、A/B 定价
 6. 调试 Agent → 首杀（docstring 与实现落差）+ 二杀（哨兵初值 0，无线索版纯推理）；信测试不信注释（识破过期 bug 注释）；双套件陷阱自己识破（21 绿 ≠ 靶场绿）；安全带拦下未 commit 开工
 
-## 技能清单（待排档：熟练/熟悉/了解）
+## 技能清单
 
-- 候选：Python / OpenAI 兼容 API / FastAPI / MCP / BM25·RAG / git / pytest / SSE 流式 / asyncio / LeetCode（在刷）
+- 熟练：Python、git、OpenAI 兼容 API（流式/重试/多供应商容错）
+- 熟悉：FastAPI、MCP、pytest、RAG（BM25 手写实现）、SSE 流式
+- 了解：asyncio
