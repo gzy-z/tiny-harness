@@ -77,7 +77,7 @@ copy .env.example .env    # 填入你的 LLM_API_KEY / LLM_BASE_URL / LLM_MODEL
 
 ## 📖 这个仓库怎么读
 
-`day01_*.py ~ day09_*.py` 是按天保留的进化化石（每一步都能跑）；`notes/dayXX.md` 是当天的开发日志，记录了每个 bug 的发现、定位与修复过程——包括中转站的"节点轮盘赌"、流式参数丢失之谜、被锁死在会话存档里的 system prompt 等。**Bug 图鉴比功能列表更有料。**
+`fossils/` 是按天保留的进化化石（day01 第一次 API 调用 → day03b 第一版循环，每一步都能跑，另含早期刷题与排障现场）；`notes/dayXX.md` 是当天的开发日志，记录了每个 bug 的发现、定位与修复过程——包括中转站的"节点轮盘赌"、流式参数丢失之谜、被锁死在会话存档里的 system prompt 等。**Bug 图鉴比功能列表更有料。**
 
 ## License
 
