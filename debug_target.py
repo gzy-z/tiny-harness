@@ -28,4 +28,4 @@ def top_k(nums, k):
         nums: 非空数字列表
         k: 取几个，1 <= k <= len(nums)
     """
-    return sorted(nums, reverse=True)[:k - 1]
+    return sorted(nums, reverse=True)[:k]
