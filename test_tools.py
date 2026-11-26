@@ -25,3 +25,15 @@ def test_str_replace_ambiguous(tmp_path):
 
 
 
+def test_str_replace_fail_keeps_original():
+    # 集成测试：非唯一匹配必须拒绝，且原文件一字不动（失败不回滚=事故）
+    from pathlib import Path
+    from tools import str_replace
+    p = Path("tmp_it.py")
+    p.write_text("a\na\n", encoding="utf-8")
+    try:
+        result = str_replace("tmp_it.py", "a", "b")      # 两处 a：非唯一
+        assert "唯一" in str(result)                     # 拒绝并说明
+        assert p.read_text(encoding="utf-8") == "a\na\n" # 原文未被动过
+    finally:
+        p.unlink()
