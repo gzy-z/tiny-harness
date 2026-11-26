@@ -95,7 +95,7 @@ def chat(body: dict):
         try:
             put = lambda kind, text: q.put({"kind": kind, "text": text})
             answer = run_loop(
-                messages, WEB_TOOLS,
+                messages, WEB_TOOLS, max_rounds=16,   # 调试类任务贵（每跑一次测试占一圈），预算发足
                 on_event=put,      # 引擎事件（round/tool_call/...）
                 on_chunk=put,      # 字级碎片（think/answer）——同一条 SSE 管道
             )
