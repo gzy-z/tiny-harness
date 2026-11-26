@@ -20,7 +20,7 @@ def percentile(nums, p):
         p: 百分位（0~100）
     """
     s = sorted(nums)
-    k = len(s) * p / 100
+    k = (len(s) - 1) * p / 100
     f = int(k)
     c = min(f + 1, len(s) - 1)
     if f == c:
