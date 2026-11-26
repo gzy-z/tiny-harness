@@ -7,5 +7,5 @@ def is_palindrome(text):
     Args:
         text: 待判断的文本
     """
-    s = text.replace(" ", "")
+    s = text.replace(" ", "").lower()
     return s == s[::-1]   # ← bug：docstring 承诺忽略大小写，实现却没做
