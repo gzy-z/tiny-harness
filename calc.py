@@ -20,7 +20,7 @@ def in_range(n, lo, hi):
         lo: 下界
         hi: 上界
     """
-    return lo <= n < hi
+    return lo <= n <= hi
 
 
 def percentile(nums, p):
