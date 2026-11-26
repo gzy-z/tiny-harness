@@ -16,6 +16,8 @@ from tools import TOOLS, TOOL_FUNCS
 from mcp_client import call_mcp_tool, list_mcp_tools, to_menu_item
 from context import evict_if_over, estimate_tokens
 from loop import run_loop
+from tools import tool_to_schema
+from debug_agent import run_tests  # 组合根第五次复用：借调试 Agent 的测试刀（import 即注册 TOOL_FUNCS）
 
 from datetime import date    # 顶部 import 区
 
@@ -26,6 +28,8 @@ INDEX_HTML = Path(__file__).resolve().parent / "static" / "index.html"
 
 # Web 版工具白名单：确认门（终端 input y/n）在浏览器里没有手，干脆不给这把刀
 WEB_TOOLS = [t for t in TOOLS if t["function"]["name"] != "run_command"]
+# 借入调试 Agent 的 run_tests——网页里也能指挥它修红测试（浏览器版调试模式）
+WEB_TOOLS.append(tool_to_schema(run_tests))
 # ---- 组合根：挂载 MCP 外部工具（仿 agent.py，挂了也不熄火）----
 try:
     _mounted = []
@@ -43,6 +47,9 @@ SYSTEM_PROMPT = (
     "需要了解项目历史时用 search_memory 检索 notes/ 知识库。回答用中文，简洁。"
     "用户请你记住关于他的信息时，直接用 write_file 更新 notes/user_profile.md"
     "（先读旧档案再合并，不必先询问）。"
+    "用户报失败测试时，你是调试专家：定位 bug、最小修改修复、"
+    "调用 run_tests 验证直到全绿——测试是唯一裁判，禁止口头宣布修好，"
+    "禁止修改测试文件让测试变绿。"
     f"今天是 {date.today().isoformat()}。涉及日期时间以此为准，不确定就调 now 工具查。"
 )
 
