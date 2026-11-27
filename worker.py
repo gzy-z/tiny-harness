@@ -7,9 +7,9 @@ BATCH = 0
 while True:
     BATCH += 1
     print(f"[批次 {BATCH}] 处理中...", flush=True)
-    if BATCH == 7:
-        raise ValueError(f"批次 {BATCH} 上游返回空列表")   # ← 新雷：try 外，真崩
     try:
+        if BATCH == 7:
+            raise ValueError(f"批次 {BATCH} 上游返回空列表")
         if BATCH == 5:
             raise ValueError(f"批次 {BATCH} 数据格式非法: temp=None")   # ← 坏数据（运行时雷）
         time.sleep(1)
