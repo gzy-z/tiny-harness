@@ -70,5 +70,7 @@ def run_loop(messages, tools, max_rounds=10, show_thinking=True, indent="", on_e
             messages.append({"role": "tool", "tool_call_id": tc["id"],
                              "content": result})
     # 预算耗尽：打捞而不是空手而归
+    emit("stats", f"📊 消耗 {p_total + c_total} tokens"
+                  f"（发送 {p_total} / 生成 {c_total}，不含重试废单）")
     partial = "\n".join(findings)[-600:]
     return f"(圈数耗尽。阶段性发现：\n{partial}\n建议：基于以上直接总结，勿从零重做)"
