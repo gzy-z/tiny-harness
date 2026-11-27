@@ -21,13 +21,16 @@ def run_loop(messages, tools, max_rounds=10, show_thinking=True, indent="", on_e
     emit = on_event or (lambda kind, text: print(f"{indent}{text}"))
     seen = {}          # 重复调用计票器（每次调用 run_loop 自动重置）
     findings = []      # 各圈的进展自述（预算耗尽时打捞）
+    p_total = c_total = 0    # 成本轮次 token 统计（近似值，不含重试废单）
 
     for i in range(max_rounds):
         emit("round", f"———— 第 {i + 1} 圈 ————")
         msg = None
         for _reask in range(3):        # 语义级重试：参数被坏节点抽走就重问
-            msg = chat_stream(model=MODEL, messages=messages, tools=tools,
-                              show_thinking=show_thinking,on_chunk=on_chunk)
+            msg, usage = chat_stream(model=MODEL, messages=messages, tools=tools,
+                                     show_thinking=show_thinking,on_chunk=on_chunk)
+            p_total += getattr(usage, "prompt_tokens", 0) or 0
+            c_total += getattr(usage, "completion_tokens", 0) or 0
             lost = any(
                 not tc["function"]["arguments"].strip()
                 and required_params(tc["function"]["name"], tools)
@@ -39,6 +42,8 @@ def run_loop(messages, tools, max_rounds=10, show_thinking=True, indent="", on_e
 
         if not msg.get("tool_calls"):                    # 收工
             messages.append(msg)                         # 最终回答也进历史（修复悬空复读）
+            emit("stats", f"📊 消耗 {p_total + c_total} tokens"
+                          f"（发送 {p_total} / 生成 {c_total}，不含重试废单）")
             return msg.get("content") or "(无内容)"
 
         if msg.get("content"):

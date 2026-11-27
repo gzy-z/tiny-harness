@@ -58,12 +58,18 @@ def chat_stream(**kwargs):
     for i, m in enumerate(candidates):
         for attempt in range(3):
             try:
-                stream = client.chat.completions.create(model=m, stream=True, **kwargs)
+                stream = client.chat.completions.create(
+                    model=m, stream=True,
+                    stream_options={"include_usage": True},   # 流末附账单（中转站已验证支持）
+                    **kwargs)
                 content = ""
+                usage = None   # 流末 usage chunk 填充
                 calls = {}      # 按序号收纳碎片：{序号: {"id","name","arguments"}}
 
                 in_think = in_answer = False
                 for chunk in stream:
+                    if getattr(chunk, "usage", None):
+                        usage = chunk.usage   # 账单 chunk（choices 为空，先抓再 continue）
                     if not chunk.choices:
                         continue
                     delta = chunk.choices[0].delta
@@ -104,7 +110,7 @@ def chat_stream(**kwargs):
                     ]
                 if not content and not calls:      # ← 挪出来：与 if calls 对齐
                     raise ValueError("空响应：疑似网关返回了空流")
-                return msg
+                return msg, usage
 
             except Exception:
                 if attempt < 2:
