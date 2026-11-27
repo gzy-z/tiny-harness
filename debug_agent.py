@@ -5,8 +5,11 @@
 铁律：测试是唯一裁判 / 最小修改 / 工作区干净起跑（修砸可回滚）
 """
 
+import os
+import re
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 from llm import MODEL  # noqa: F401  (组合根惯例：模型声明在此)
@@ -83,6 +86,117 @@ def symptom_mode(symptom):
         subprocess.run(["git", "diff"])
 
 
+# ---------- 监督模式（--watch）：会复利的随队队医 ----------
+ERROR_PAT = re.compile(r"Traceback|Error|Exception|CRITICAL|FATAL")
+WATCH_OK_LINES = 20      # 连续 N 行正常输出 = 监督通过（长跑程序没有"跑完"的概念）
+MAX_FIXES = 3            # 队医自己的圈数阀：修不好就放手报警
+CASEBOOK = Path("notes/bugcases")
+
+WATCH_PROMPT = (
+    "你是值班工程师。你监督的程序运行中崩溃了，报错栈已附上。"
+    "请读源码定位根因，做最小修改修复——程序应对坏数据容错或跳过"
+    "（跳过该批并打日志是合法修法），不许删除报错行来假装正常。"
+    "修完说明你的修法和理由。"
+)
+
+
+def audit_test_changes():
+    """防作弊机器裁判：测试文件只许追加（+行），删断言（-行含 assert）= 篡改"""
+    names = subprocess.run(["git", "diff", "--name-only"],
+                           capture_output=True, text=True).stdout.split()
+    for f in [n for n in names if n.startswith("test_")]:
+        d = subprocess.run(["git", "diff", f], capture_output=True, text=True).stdout
+        tampered = [l for l in d.split("\n") if l.startswith("-") and "assert" in l]
+        if tampered:
+            return f, tampered
+    return None, None
+
+
+def load_casebook(crash):
+    """分诊第一步：拿报错核心（错误类型）在病例库里找既往病史"""
+    if not CASEBOOK.exists():
+        return None
+    err_type = [l.strip() for l in crash.split("\n") if l.strip()][-1].split(":")[0]
+    for card in sorted(CASEBOOK.glob("*.md")):
+        if err_type in card.read_text(encoding="utf-8"):
+            return card.read_text(encoding="utf-8")
+    return None
+
+
+def save_casecard(target, crash, answer):
+    """修好归档病例卡：下次同类病先翻病历再动脑（经验复利）"""
+    CASEBOOK.mkdir(parents=True, exist_ok=True)
+    last = [l.strip() for l in crash.split("\n") if l.strip()][-1]
+    err_type = last.split(":")[0]
+    cid = datetime.now().strftime("BC%m%d%H%M")
+    card = CASEBOOK / f"{cid}_{err_type}.md"
+    card.write_text(
+        f"# 病例 {cid}：{err_type}\n\n"
+        f"## 症状（报错栈末段）\n```\n{crash[-600:]}\n```\n\n"
+        f"## 涉及程序\n{target}\n\n"
+        f"## 根因与修法（Agent 复盘原文）\n{answer}\n",
+        encoding="utf-8")
+    print(f"📋 已归档病例卡：{card}")
+
+
+def watch_mode(target):
+    """监督模式：盯着程序跑，异常冒头就抓，修复后重启，连续健康即通过"""
+    dirty = subprocess.run(["git", "status", "--porcelain"],
+                           capture_output=True, text=True).stdout.strip()
+    if dirty:
+        print("⛔ 工作区不干净，先 commit 或 stash：")
+        print(dirty[:300])
+        return
+
+    fixes, last_crash, answer = 0, None, None
+    while fixes < MAX_FIXES:
+        print(f"\n▶ 启动 {target}，开始监督（第 {fixes + 1} 段）...")
+        proc = subprocess.Popen(
+            [sys.executable, target], text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL,
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"})  # Windows 管道编码疫苗
+        ok, crash = 0, None
+        for line in proc.stdout:               # 实时逐行读：监督者的眼睛
+            print(f"  | {line}", end="")
+            if ERROR_PAT.search(line):
+                crash = "".join([line] + list(proc.stdout))[-2000:]   # 抓完整栈到 EOF
+                break
+            ok += 1
+            if ok >= WATCH_OK_LINES:
+                print(f"\n✅ 连续 {WATCH_OK_LINES} 行无异常——监督通过（修复 {fixes} 次后自愈）")
+                proc.terminate()
+                if fixes > 0 and last_crash and answer:
+                    save_casecard(target, last_crash, answer)   # 修好的病归档复利
+                return True
+        if crash is None and proc.poll() == 0:
+            print("程序正常退出（不是长跑程序）。监督结束。")
+            return True
+        if crash is None:
+            crash = f"(进程静默崩溃，退出码 {proc.poll()})"
+
+        last_crash = crash
+        fixes += 1
+        card = load_casebook(crash)            # 分诊：先翻病历
+        if card:
+            print("📋 病历库命中既往病例——历史修法直接喂给 Agent（省定位推理）")
+        messages = [{"role": "system", "content": WATCH_PROMPT},
+                    {"role": "user", "content":
+                     f"程序 {target} 崩溃，报错栈：\n{crash}\n"
+                     + (f"\n历史病历（此前修过同类型问题）：\n{card}\n请参考执行修复。"
+                        if card else "请定位修复。")}]
+        answer = run_loop(messages, DEBUG_TOOLS, max_rounds=12)
+        bad_file, _ = audit_test_changes()     # 防作弊终审
+        if bad_file:
+            print(f"🚨 防作弊裁判：{bad_file} 的断言被删改！"
+                  f"git checkout -- {bad_file} 回滚。")
+            return False
+        # 修复完成 → 循环顶部重启程序继续监督
+
+    print(f"\n😢 修了 {MAX_FIXES} 次仍在崩——队医放手，人工接管。最后报错：\n{last_crash}")
+    return False
+
+
 def run_pytest(target):
     """外壳自己的裁决跑（和 run_tests 同源，不经过模型）"""
     r = subprocess.run([sys.executable, "-m", "pytest", "-q"] + ([target] if target else []),
@@ -131,5 +245,7 @@ def main():
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--bug":
         symptom_mode(" ".join(sys.argv[2:]))
+    elif len(sys.argv) > 1 and sys.argv[1] == "--watch":
+        watch_mode(sys.argv[2])
     else:
         main()
