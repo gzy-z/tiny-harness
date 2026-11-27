@@ -156,12 +156,13 @@ def watch_mode(target):
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL,
             env={**os.environ, "PYTHONIOENCODING": "utf-8"})  # Windows 管道编码疫苗
-        ok, crash = 0, None
+        ok, suspicious = 0, []
         for line in proc.stdout:               # 实时逐行读：监督者的眼睛
             print(f"  | {line}", end="")
             if ERROR_PAT.search(line):
-                crash = "".join([line] + list(proc.stdout))[-2000:]   # 抓完整栈到 EOF
-                break
+                suspicious.append(line)        # 只是嫌疑：打印错误文本 ≠ 发生崩溃
+                continue
+            suspicious = []                    # 错误行后又见正常输出 = 活着，洗清嫌疑
             ok += 1
             if ok >= WATCH_OK_LINES:
                 print(f"\n✅ 连续 {WATCH_OK_LINES} 行无异常——监督通过（修复 {fixes} 次后自愈）")
@@ -169,11 +170,15 @@ def watch_mode(target):
                 if fixes > 0 and last_crash and answer:
                     save_casecard(target, last_crash, answer)   # 修好的病归档复利
                 return True
-        if crash is None and proc.poll() == 0:
+        # 流到 EOF：进程宣判——退出码是运行时的唯一裁判
+        rc = proc.wait()
+        if rc != 0 and suspicious:
+            crash = "".join(suspicious)[-2000:]   # 真崩：嫌疑行就是报错栈
+        elif rc != 0:
+            crash = f"(进程静默崩溃，退出码 {rc})"
+        else:
             print("程序正常退出（不是长跑程序）。监督结束。")
             return True
-        if crash is None:
-            crash = f"(进程静默崩溃，退出码 {proc.poll()})"
 
         last_crash = crash
         fixes += 1
