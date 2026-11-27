@@ -153,9 +153,10 @@ def watch_mode(target):
         print(f"\n▶ 启动 {target}，开始监督（第 {fixes + 1} 段）...")
         proc = subprocess.Popen(
             [sys.executable, target], text=True,
+            encoding="utf-8", errors="replace",   # 读端钉死 UTF-8：与输出端疫苗配对（成对编码契约）
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL,
-            env={**os.environ, "PYTHONIOENCODING": "utf-8"})  # Windows 管道编码疫苗
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"})  # 输出端疫苗
         ok, suspicious = 0, []
         for line in proc.stdout:               # 实时逐行读：监督者的眼睛
             print(f"  | {line}", end="")
