@@ -9,7 +9,7 @@ while True:
     print(f"[批次 {BATCH}] 处理中...", flush=True)
     try:
         if BATCH == 3:
-            _ = 10 / (BATCH - 3)  # ← 除零雷：批次 3 分母为 0，ZeroDivisionError
+                _ = 10 / (BATCH - 3)  # ← 除零雷：批次 3 分母为 0，ZeroDivisionError
         if BATCH == 7:
             raise ValueError(f"批次 {BATCH} 上游返回空列表")
         if BATCH == 5:
