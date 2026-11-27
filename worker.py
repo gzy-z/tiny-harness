@@ -1,12 +1,20 @@
-"""worker.py — 模拟数据处理流水线（监督模式的猎物：跑到第 5 批崩）"""
+"""worker.py — 模拟数据处理流水线（单批坏数据跳过并记日志，不拖垮整条流水线）"""
 
+import sys
 import time
 
 BATCH = 0
 while True:
     BATCH += 1
     print(f"[批次 {BATCH}] 处理中...", flush=True)
-    if BATCH == 5:
-        raise ValueError(f"批次 {BATCH} 数据格式非法: temp=None")   # ← 运行时雷
-    time.sleep(1)
+    if BATCH == 7:
+        raise ValueError(f"批次 {BATCH} 上游返回空列表")   # ← 新雷：try 外，真崩
+    try:
+        if BATCH == 5:
+            raise ValueError(f"批次 {BATCH} 数据格式非法: temp=None")   # ← 坏数据（运行时雷）
+        time.sleep(1)
+    except ValueError as e:
+        # 单批坏数据不应让整个 worker 崩溃：记日志、丢弃该批、继续下一批
+        print(f"[批次 {BATCH}] 数据非法，已跳过: {e}", file=sys.stderr, flush=True)
+        continue
     print(f"[批次 {BATCH}] 完成", flush=True)
