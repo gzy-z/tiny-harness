@@ -121,4 +121,16 @@ lst = BUILD / "concat.txt"
 lst.write_text("".join(f"file '{p}'\n" for p in parts), encoding="utf-8")
 run("-y", "-f", "concat", "-safe", "0", "-i", str(lst),
     "-c", "copy", OUT)
+
+# ---------- 混入 BGM（音量 0.25，结尾 4 秒淡出；make_bgm.py 生成） ----------
+BGM = "docs/bgm.wav"
+if Path(BGM).exists():
+    final = str(BUILD / "final_music.mp4")
+    run("-y", "-i", OUT, "-i", BGM,
+        "-filter_complex",
+        "[1:a]volume=0.25,afade=t=in:st=0:d=1.5,afade=t=out:st=76:d=4[bg]",
+        "-map", "0:v", "-map", "[bg]", "-c:v", "copy", "-shortest", final)
+    import shutil
+    shutil.move(final, OUT)
+    print("🎵 已混入 BGM（Am-F-C-G @ 90BPM）")
 print(f"✅ 成片：{OUT}")
