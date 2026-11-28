@@ -20,22 +20,22 @@ def esc(p):
     """滤镜里 textfile 路径转义：冒号前加反斜杠"""
     return p.as_posix().replace(":", r"\:")
 
-# ---------- 字幕卡： (文本, 时长秒, 颜色) ----------
+# ---------- 字幕卡： (文本, 时长秒, 颜色) —— 长短句错落，信息密度优先 ----------
 CARDS = [
-    ("我的 Agent 正在直播修 bug", 6, "white"),
-    ("但今天真正讲的是：\n我如何证明自己的设计是错的", 6, "white"),
-    ("修好的 bug 会存成「病例卡」", 5, "white"),
-    ("下次遇到同类病，先翻病历再动脑\n——会复利的队医", 5, "white"),
-    ("听起来很美对吧？\n我决定不信感觉，信数据：对照实验", 5, "white"),
-    ("A 组：藏起病历（无记忆修复）", 5, "white"),
-    ("无病历：16,939 tokens  ✅", 5, "white"),
-    ("有病历：41,564 / 52,697 tokens", 5, "white"),
-    ("贵了 3 倍。负优化。", 4, "red"),
-    ("为什么？病历全文塞进上下文\n每一轮都在重发", 5, "white"),
-    ("简单 bug 省下的推理费\n盖不住注入费", 5, "white"),
-    ("教训：注入的信息\n价值密度必须高于它占的上下文", 5, "white"),
-    ("敢用数据杀死自己的设计", 6, "white"),
-    ("github.com/gzy-z/tiny-harness\n（实验数据全在 notes/）", 6, "#58a6ff"),
+    ("我的 Agent\n正在直播修 bug\n——没人教过它怎么修", 4, "white"),
+    ("但今天真正想讲的\n不是它多能干\n而是我如何证明自己的设计是错的", 5, "white"),
+    ("每次修好的 bug\n都会存成一张「病例卡」", 3.5, "white"),
+    ("下次遇到同类病\n先翻病历，再动脑\n——我管这叫「会复利的队医」", 4, "white"),
+    ("听起来很美，对吧？\n但我不信感觉\n我信数据：对照实验", 4, "white"),
+    ("A 组：藏起病历\nB 组：亮出病历\n同一颗 bug", 4, "white"),
+    ("无病历\n16,939 tokens ✅", 3.5, "white"),
+    ("有病历\n41,564 / 52,697 tokens", 3.5, "white"),
+    ("贵了 3 倍\n负优化", 3, "red"),
+    ("病历全文塞进上下文\n每一轮，都在重发", 3.5, "white"),
+    ("简单 bug 省下的推理费\n盖不住注入费", 3.5, "white"),
+    ("教训：注入的信息\n价值密度必须高于\n它占用的上下文", 4, "white"),
+    ("敢用数据\n杀死自己的设计", 4, "white"),
+    ("github.com/gzy-z/tiny-harness\n实验数据全在 notes/", 5, "#58a6ff"),
 ]
 
 
@@ -67,14 +67,12 @@ def cut(src_raw, ss, to, speed, name):
     return out
 
 
-# ---------- 流水线 ----------
+# ---------- 流水线（素材段全面 2x，只留收官原速——节奏紧凑） ----------
 parts = []
 parts.append(make_card(0, *CARDS[0]))
 parts.append(make_card(1, *CARDS[1]))
-parts.append(cut(RAW, 0, 12, 1, "segA"))        # 输入+心跳+崩溃（原速=戏眼）
-parts.append(cut(RAW, 12, 50, 1.5, "segB"))     # 修复过程 1.5x
-parts.append(cut(RAW, 50, 62, 2, "segC"))       # 二段监督 2x
-parts.append(cut(RAW, 62, 67, 1, "segD"))       # ✅ 收官（原速）
+parts.append(cut(RAW, 0, 62, 2, "segABC"))     # 输入+崩溃+修复+二段监督 全 2x
+parts.append(cut(RAW, 62, 67, 1, "segD"))      # ✅ + 📊 收官（原速=呼吸感）
 for i, (t, d, c) in enumerate(CARDS[2:], start=2):
     parts.append(make_card(i, t, d, c))
 
