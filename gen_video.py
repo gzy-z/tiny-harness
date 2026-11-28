@@ -67,18 +67,18 @@ def cut(src_raw, ss, to, speed, name):
     return out
 
 
-def make_typing_card(tag, text, tail=2.5, cps=0.16):
-    """打字机卡：文本逐字浮现（每 0.16s 多一个字），打完停 tail 秒
-    返回微段列表（拼进总 parts）"""
+def make_typing_card(tag, text, tail=2.2, cps=0.08):
+    """打字机卡：文本逐字浮现（每 0.08s 多一个字），打完停 tail 秒。
+    y 固定顶对齐——文字从固定起点长出来，不随行数重排跳动。"""
     parts = []
     for k in range(1, len(text) + 1):
         tf = BUILD / f"ty_{tag}_{k}.txt"
         tf.write_text(text[:k], encoding="utf-8")
         out = str(BUILD / f"ty_{tag}_{k}.mp4")
-        run("-y", "-f", "lavfi", "-i", f"color=c=black:s={SIZE}:d=0.16:r={FPS}",
+        run("-y", "-f", "lavfi", "-i", f"color=c=black:s={SIZE}:d={cps}:r={FPS}",
             "-vf", (f"drawtext=fontfile='{FONT}':textfile='{esc(tf)}'"
                     f":fontcolor=white:fontsize=44:line_spacing=20"
-                    f":x=(w-text_w)/2:y=(h-text_h)/2"),
+                    f":x=(w-text_w)/2:y=h*0.30"),
             "-c:v", "libx264", "-pix_fmt", "yuv420p", out)
         parts.append(out)
     # 尾停：完整文本定格
@@ -88,7 +88,7 @@ def make_typing_card(tag, text, tail=2.5, cps=0.16):
     run("-y", "-f", "lavfi", "-i", f"color=c=black:s={SIZE}:d={tail}:r={FPS}",
         "-vf", (f"drawtext=fontfile='{FONT}':textfile='{esc(tf)}'"
                 f":fontcolor=white:fontsize=44:line_spacing=20"
-                f":x=(w-text_w)/2:y=(h-text_h)/2"),
+                f":x=(w-text_w)/2:y=h*0.30"),
         "-c:v", "libx264", "-pix_fmt", "yuv420p", out)
     parts.append(out)
     return parts
@@ -105,16 +105,16 @@ for i, (t, d, c) in enumerate(CARDS[2:6], start=2):   # 概念/实验设定 4 �
 
 # ---------- 后半：两张打字机总结长卡 + 链接尾卡 ----------
 parts += make_typing_card("A",
-    "对照实验结果——\n"
-    "无病历：16,939 tokens，一次自愈；\n"
-    "有病历：41,564 和 52,697。\n"
-    "病历库让修复贵了 3 倍，\n负优化。")
+    "对照实验——\n"
+    "无病历：16,939 tokens\n"
+    "有病历：41,564 / 52,697\n"
+    "贵了 3 倍，负优化")
 parts += make_typing_card("B",
-    "病历全文塞进上下文，每一轮都在重发；\n"
-    "简单 bug 省下的推理费，盖不住注入费。\n"
-    "教训：注入信息的价值密度，\n"
-    "必须高于它占用的上下文。\n"
-    "敢用数据，杀死自己的设计。")
+    "病历全文每轮重发，\n"
+    "推理费盖不住注入费。\n"
+    "注入的价值密度\n"
+    "必须高于它占的上下文。\n"
+    "敢用数据杀死自己的设计。")
 parts.append(make_card(99, "github.com/gzy-z/tiny-harness\n实验数据全在 notes/", 5, "#58a6ff"))
 
 lst = BUILD / "concat.txt"
