@@ -35,7 +35,13 @@ def run_tests(target=""):
 DEBUG_TOOLS = [t for t in TOOLS if t["function"]["name"] in
                ("read_file", "write_file", "str_replace", "list_dir", "now", "search_memory")]
 DEBUG_TOOLS.append(tool_to_schema(run_tests))
-TOOL_FUNCS["run_tests"] = run_tests
+
+
+def _arm_debug_tools():
+    """把 run_tests 装进厨房（DEBUG_TOOLS 菜单点它）。
+    不在模块层注册：import 副作用会污染 tools 的全局注册表——
+    test_context 的菜单/厨房一致性哨兵会把污染当事故抓出来（Day19 实锤）。"""
+    TOOL_FUNCS["run_tests"] = run_tests
 
 SYSTEM_PROMPT = (
     "你是调试专家。用户会给你失败的 pytest 输出，你的任务是定位 bug 并修复，"
@@ -61,6 +67,7 @@ SYMPTOM_PROMPT = (
 
 def symptom_mode(symptom):
     """症状模式：症状描述进 → Agent 自己造复现测试 → 修到绿（TDD 式调试）"""
+    _arm_debug_tools()
     dirty = subprocess.run(["git", "status", "--porcelain"],
                            capture_output=True, text=True).stdout.strip()
     if dirty:
@@ -96,7 +103,8 @@ WATCH_PROMPT = (
     "你是值班工程师。你监督的程序运行中崩溃了，报错栈已附上。"
     "请读源码定位根因，做最小修改修复——程序应对坏数据容错或跳过"
     "（跳过该批并打日志是合法修法），不许删除报错行来假装正常。"
-    "修完说明你的修法和理由。"
+    "修完说明你的修法和理由，最后一行以「处方：」开头，"
+    "用一句话总结修法——它会进病历库，供未来同款病历复诊。"
 )
 
 
@@ -113,35 +121,66 @@ def audit_test_changes():
 
 
 def load_casebook(crash):
-    """分诊第一步：拿报错核心（错误类型）在病例库里找既往病史"""
+    """分诊：按症状挑最像的病历，只带回处方一行（不注入全文）。
+    全文注入的教训（对照实验 3× 负优化字据）：注入的信息密度必须高于它占的空间。
+    规则：病种不符不选 / 无处方段的旧卡不选 / 未结案卡不选——没验证过的数据不进机器通道。"""
     if not CASEBOOK.exists():
         return None
-    err_type = [l.strip() for l in crash.split("\n") if l.strip()][-1].split(":")[0]
+    err_line = [l.strip() for l in crash.split("\n") if l.strip()][-1]
+    err_type = err_line.split(":")[0]
+    words = set(re.findall(r"[\w\u4e00-\u9fff]+", err_line)) - {err_type}
+    best, best_score = None, 0
     for card in sorted(CASEBOOK.glob("*.md")):
-        if err_type in card.read_text(encoding="utf-8"):
-            return card.read_text(encoding="utf-8")
-    return None
+        text = card.read_text(encoding="utf-8")
+        if err_type not in text:
+            continue                    # 硬条件：病种不符，直接过
+        if "## 处方" not in text:
+            continue                    # 旧格式卡未数字化：不注入
+        # 切分要跳过标题行本身（“## 处方（复诊只读这段）”的后缀不许混进处方）
+        rx = text.split("## 处方", 1)[1].split("\n", 1)[1].split("##", 1)[0].strip()
+        if not rx or rx.startswith("（未结案"):
+            continue                    # 未结案：处方未经测试验证
+        symptom = text.split("## 症状", 1)[1].split("\n", 1)[1].split("##", 1)[0]
+        score = sum(1 for w in words if w in symptom)
+        if score > best_score:          # 软排序：症状关键词重合度
+            best, best_score = rx, score
+    return best
 
 
 def save_casecard(target, crash, answer):
-    """修好归档病例卡：下次同类病先翻病历再动脑（经验复利）"""
+    """修好归档病例卡：处方段（复诊只读它）+ 完整复盘（给人深读）。
+    圈数耗尽的答案照存但标未结案——loader 会跳过它（没验证的数据不进机器通道）。"""
     CASEBOOK.mkdir(parents=True, exist_ok=True)
     last = [l.strip() for l in crash.split("\n") if l.strip()][-1]
     err_type = last.split(":")[0]
     cid = datetime.now().strftime("BC%m%d%H%M")
+    exhausted = answer.startswith("(圈数耗尽") or "圈数耗尽" in answer[:50]
+    m = re.search(r"^处方[：:]\s*(.+)$", answer, re.M)
+    if exhausted:
+        rx = "（未结案：圈数耗尽，处方未经测试验证，待人工提炼）"
+    elif m:
+        rx = m.group(1).strip()
+    else:
+        rx = answer.strip().split("\n")[0][:80]   # 兜底：首行截 80 字
     card = CASEBOOK / f"{cid}_{err_type}.md"
+    n = 2
+    while card.exists():                       # 同分钟同病种双卡：加序号防覆盖
+        card = CASEBOOK / f"{cid}_{n}_{err_type}.md"
+        n += 1
     card.write_text(
         f"# 病例 {cid}：{err_type}\n\n"
+        f"## 处方（复诊只读这段）\n{rx}\n\n"
         f"## 症状（报错栈末段）\n```\n{crash[-600:]}\n```\n\n"
         f"## 涉及程序\n{target}\n\n"
-        f"## 根因与修法（Agent 复盘原文）\n{answer}\n",
+        f"## 根因与修法（完整复盘，供人深读）\n{answer}\n",
         encoding="utf-8")
-    print(f"📋 已归档病例卡：{card}")
+    print(f"📋 已归档病例卡：{card}" + ("（未结案）" if exhausted else "（含处方）"))
 
 
 def watch_mode(target, on_event=None):
     """监督模式：盯着程序跑，异常冒头就抓，修复后重启，连续健康即通过。
     on_event(kind, text)：事件直播回调（Web 端接 SSE）；默认 print——终端兼容。"""
+    _arm_debug_tools()
     emit = on_event or (lambda kind, text: print(text))
     dirty = subprocess.run(["git", "status", "--porcelain"],
                            capture_output=True, text=True).stdout.strip()
@@ -184,13 +223,13 @@ def watch_mode(target, on_event=None):
 
         last_crash = crash
         fixes += 1
-        card = load_casebook(crash)            # 分诊：先翻病历
+        card = load_casebook(crash)            # 分诊：症状选卡，只带回处方
         if card:
-            emit("watch", "📋 病历库命中既往病例——历史修法直接喂给 Agent")
+            emit("watch", f"📋 病历库对症命中——历史处方一行喂给 Agent")
         messages = [{"role": "system", "content": WATCH_PROMPT},
                     {"role": "user", "content":
                      f"程序 {target} 崩溃，报错栈：\n{crash}\n"
-                     + (f"\n历史病历（此前修过同类型问题）：\n{card}\n请参考执行修复。"
+                     + (f"\n既往病历处方（此前修过同款病）：{card}\n请参考执行修复。"
                         if card else "请定位修复。")}]
         answer = run_loop(messages, DEBUG_TOOLS, max_rounds=12,
                           on_event=emit)       # 修复过程事件与监督直播合流
@@ -218,6 +257,7 @@ def is_green(report):
 
 def main():
     target = sys.argv[1] if len(sys.argv) > 1 else ""
+    _arm_debug_tools()
 
     # 安全带：工作区必须干净——修砸了 git checkout 一键回滚
     dirty = subprocess.run(["git", "status", "--porcelain"],

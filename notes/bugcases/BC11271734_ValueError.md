@@ -1,5 +1,8 @@
 # 病例 BC11271734：ValueError
 
+## 处方（复诊只读这段）
+容错粒度错了——批处理体外加 try/except (ValueError, ZeroDivisionError)，坏批打 stderr 日志后 continue，raise 原样保留。
+
 ## 症状（报错栈末段）
 ```
 ValueError: 批次 5 数据格式非法: temp=None
