@@ -20,22 +20,17 @@ def esc(p):
     """滤镜里 textfile 路径转义：冒号前加反斜杠"""
     return p.as_posix().replace(":", r"\:")
 
-# ---------- 字幕卡： (文本, 时长秒, 颜色) —— 长短句错落，信息密度优先 ----------
+# ---------- 字幕卡： (文本, 时长秒, 颜色) —— 终端风：# 注释 / $ 命令行，GitHub Dark ----------
+BG = "0x0d1117"          # GitHub Dark 底
+GREEN, BLUE, WHITE = "0x7ee787", "0x58a6ff", "0xe6edf3"
 CARDS = [
-    ("我的 Agent\n正在直播修 bug\n——没人教过它怎么修", 4, "white"),
-    ("但今天真正想讲的\n不是它多能干\n而是我如何证明自己的设计是错的", 5, "white"),
-    ("每次修好的 bug\n都会存成一张「病例卡」", 3.5, "white"),
-    ("下次遇到同类病\n先翻病历，再动脑\n——我管这叫「会复利的队医」", 4, "white"),
-    ("听起来很美，对吧？\n但我不信感觉\n我信数据：对照实验", 4, "white"),
-    ("A 组：藏起病历\nB 组：亮出病历\n同一颗 bug", 4, "white"),
-    ("无病历\n16,939 tokens ✅", 3.5, "white"),
-    ("有病历\n41,564 / 52,697 tokens", 3.5, "white"),
-    ("贵了 3 倍\n负优化", 3, "red"),
-    ("病历全文塞进上下文\n每一轮，都在重发", 3.5, "white"),
-    ("简单 bug 省下的推理费\n盖不住注入费", 3.5, "white"),
-    ("教训：注入的信息\n价值密度必须高于\n它占用的上下文", 4, "white"),
-    ("敢用数据\n杀死自己的设计", 4, "white"),
-    ("github.com/gzy-z/tiny-harness\n实验数据全在 notes/", 5, "#58a6ff"),
+    ("# 我的 Agent 正在直播修 bug\n# 没人教过它怎么修", 4, GREEN),
+    ("# 但今天想讲的\n# 是我如何证明自己的设计是错的", 5, GREEN),
+    ("# 每次修好的 bug\n# 都会存成一张「病例卡」", 3.5, GREEN),
+    ("# 下次同类病，先翻病历再动脑\n# ——会复利的队医", 4, GREEN),
+    ("# 听起来很美，对吧？\n# 但我不信感觉，信数据：", 4, GREEN),
+    ("$ ./run_experiment.sh --mode=A/B", 3.5, WHITE),
+    ("# A 组：藏起病历\n# B 组：亮出病历\n# 同一颗 bug", 4, GREEN),
 ]
 
 
@@ -50,10 +45,10 @@ def make_card(i, text, dur, color):
     tf = BUILD / f"card_{i:02d}.txt"
     tf.write_text(text, encoding="utf-8")
     out = str(BUILD / f"card_{i:02d}.mp4")
-    run("-y", "-f", "lavfi", "-i", f"color=c=black:s={SIZE}:d={dur}:r={FPS}",
+    run("-y", "-f", "lavfi", "-i", f"color=c={BG}:s={SIZE}:d={dur}:r={FPS}",
         "-vf", (f"drawtext=fontfile='{FONT}':textfile='{esc(tf)}'"
-                f":fontcolor={color}:fontsize=58:line_spacing=24"
-                f":x=(w-text_w)/2:y=(h-text_h)/2"),
+                f":fontcolor={color}:fontsize=48:line_spacing=22"
+                f":x=w*0.10:y=h*0.32"),
         "-c:v", "libx264", "-pix_fmt", "yuv420p", out)
     return out
 
@@ -68,27 +63,27 @@ def cut(src_raw, ss, to, speed, name):
 
 
 def make_typing_card(tag, text, tail=2.2, cps=0.08):
-    """打字机卡：文本逐字浮现（每 0.08s 多一个字），打完停 tail 秒。
-    y 固定顶对齐——文字从固定起点长出来，不随行数重排跳动。"""
+    """终端风打字机卡：$ 提示符 + 逐字浮现 + █ 光标，打完停 tail 秒。
+    固定左上锚点——不随行数重排。"""
+    body = "$ " + text
     parts = []
-    for k in range(1, len(text) + 1):
+    for k in range(1, len(body) + 1):
         tf = BUILD / f"ty_{tag}_{k}.txt"
-        tf.write_text(text[:k], encoding="utf-8")
+        tf.write_text(body[:k] + "█", encoding="utf-8")   # 光标跟随打字点
         out = str(BUILD / f"ty_{tag}_{k}.mp4")
-        run("-y", "-f", "lavfi", "-i", f"color=c=black:s={SIZE}:d={cps}:r={FPS}",
+        run("-y", "-f", "lavfi", "-i", f"color=c={BG}:s={SIZE}:d={cps}:r={FPS}",
             "-vf", (f"drawtext=fontfile='{FONT}':textfile='{esc(tf)}'"
-                    f":fontcolor=white:fontsize=44:line_spacing=20"
-                    f":x=(w-text_w)/2:y=h*0.30"),
+                    f":fontcolor={WHITE}:fontsize=44:line_spacing=20"
+                    f":x=w*0.10:y=h*0.30"),
             "-c:v", "libx264", "-pix_fmt", "yuv420p", out)
         parts.append(out)
-    # 尾停：完整文本定格
     tf = BUILD / f"ty_{tag}_end.txt"
-    tf.write_text(text, encoding="utf-8")
+    tf.write_text(body, encoding="utf-8")                  # 定格时光标消失
     out = str(BUILD / f"ty_{tag}_end.mp4")
-    run("-y", "-f", "lavfi", "-i", f"color=c=black:s={SIZE}:d={tail}:r={FPS}",
+    run("-y", "-f", "lavfi", "-i", f"color=c={BG}:s={SIZE}:d={tail}:r={FPS}",
         "-vf", (f"drawtext=fontfile='{FONT}':textfile='{esc(tf)}'"
-                f":fontcolor=white:fontsize=44:line_spacing=20"
-                f":x=(w-text_w)/2:y=h*0.30"),
+                f":fontcolor={WHITE}:fontsize=44:line_spacing=20"
+                f":x=w*0.10:y=h*0.30"),
         "-c:v", "libx264", "-pix_fmt", "yuv420p", out)
     parts.append(out)
     return parts
@@ -100,10 +95,10 @@ parts.append(make_card(0, *CARDS[0]))
 parts.append(make_card(1, *CARDS[1]))
 parts.append(cut(RAW, 0, 62, 2, "segABC"))     # 输入+崩溃+修复+二段监督 全 2x
 parts.append(cut(RAW, 62, 67, 1, "segD"))      # ✅ + 📊 收官（原速=呼吸感）
-for i, (t, d, c) in enumerate(CARDS[2:6], start=2):   # 概念/实验设定 4 张散卡
+for i, (t, d, c) in enumerate(CARDS[2:7], start=2):   # 概念/实验/分组 5 张
     parts.append(make_card(i, t, d, c))
 
-# ---------- 后半：两张打字机总结长卡 + 链接尾卡 ----------
+# ---------- 后半：两张打字机总结长卡 + 互动钩 + 链接尾卡 ----------
 parts += make_typing_card("A",
     "对照实验——\n"
     "无病历：16,939 tokens\n"
@@ -115,7 +110,8 @@ parts += make_typing_card("B",
     "注入的价值密度\n"
     "必须高于它占的上下文。\n"
     "敢用数据杀死自己的设计。")
-parts.append(make_card(99, "github.com/gzy-z/tiny-harness\n实验数据全在 notes/", 5, "#58a6ff"))
+parts.append(make_card(97, "# 你会怎么救这个病历库？\n# 评论区聊聊 →", 4, GREEN))
+parts.append(make_card(99, "github.com/gzy-z/tiny-harness\n实验数据全在 notes/", 5, BLUE))
 
 lst = BUILD / "concat.txt"
 lst.write_text("".join(f"file '{p}'\n" for p in parts), encoding="utf-8")
