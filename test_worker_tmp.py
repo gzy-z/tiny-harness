@@ -13,11 +13,14 @@ def test_bad_batches_are_skipped_not_fatal():
         text=True,
     )
     time.sleep(8)  # 坏批不 sleep，好批 sleep 1s，8s 足够跑到第 7 批之后
+    # 用 poll 判活，不依赖 returncode 语义：Windows 上 terminate() 的 rc 恒为 1，
+    # 拿 returncode != 1 当"没崩"的判据会把正常终止误判成崩溃（假阴性）。
+    alive_before_terminate = p.poll() is None
     p.terminate()
     out, err = p.communicate(timeout=5)
 
-    # 进程是被我们 terminate 的，不是自己崩的（returncode 不为 1）
-    assert p.returncode != 1, f"worker 自己崩了:\n{out}\n{err}"
+    # 进程是被我们 terminate 的，不是自己崩的
+    assert alive_before_terminate, f"worker 自己崩了 rc={p.returncode}:\n{out}\n{err}"
     # 好批照常处理，第 6 批（第 5 批之后）继续
     assert "[批次 6] 完成" in out
     # 坏批记日志到 stderr
