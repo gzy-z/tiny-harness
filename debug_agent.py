@@ -139,18 +139,19 @@ def save_casecard(target, crash, answer):
     print(f"📋 已归档病例卡：{card}")
 
 
-def watch_mode(target):
-    """监督模式：盯着程序跑，异常冒头就抓，修复后重启，连续健康即通过"""
+def watch_mode(target, on_event=None):
+    """监督模式：盯着程序跑，异常冒头就抓，修复后重启，连续健康即通过。
+    on_event(kind, text)：事件直播回调（Web 端接 SSE）；默认 print——终端兼容。"""
+    emit = on_event or (lambda kind, text: print(text))
     dirty = subprocess.run(["git", "status", "--porcelain"],
                            capture_output=True, text=True).stdout.strip()
     if dirty:
-        print("⛔ 工作区不干净，先 commit 或 stash：")
-        print(dirty[:300])
-        return
+        emit("watch", f"⛔ 工作区不干净，先 commit 或 stash：\n{dirty[:300]}")
+        return False
 
     fixes, last_crash, answer = 0, None, None
     while fixes < MAX_FIXES:
-        print(f"\n▶ 启动 {target}，开始监督（第 {fixes + 1} 段）...")
+        emit("watch", f"▶ 启动 {target}，开始监督（第 {fixes + 1} 段）...")
         proc = subprocess.Popen(
             [sys.executable, target], text=True,
             encoding="utf-8", errors="replace",   # 读端钉死 UTF-8：与输出端疫苗配对（成对编码契约）
@@ -159,14 +160,14 @@ def watch_mode(target):
             env={**os.environ, "PYTHONIOENCODING": "utf-8"})  # 输出端疫苗
         ok, suspicious = 0, []
         for line in proc.stdout:               # 实时逐行读：监督者的眼睛
-            print(f"  | {line}", end="")
+            emit("watch", f"  | {line}")
             if ERROR_PAT.search(line):
                 suspicious.append(line)        # 只是嫌疑：打印错误文本 ≠ 发生崩溃
                 continue
             suspicious = []                    # 错误行后又见正常输出 = 活着，洗清嫌疑
             ok += 1
             if ok >= WATCH_OK_LINES:
-                print(f"\n✅ 连续 {WATCH_OK_LINES} 行无异常——监督通过（修复 {fixes} 次后自愈）")
+                emit("watch", f"✅ 连续 {WATCH_OK_LINES} 行无异常——监督通过（修复 {fixes} 次后自愈）")
                 proc.terminate()
                 if fixes > 0 and last_crash and answer:
                     save_casecard(target, last_crash, answer)   # 修好的病归档复利
@@ -178,28 +179,29 @@ def watch_mode(target):
         elif rc != 0:
             crash = f"(进程静默崩溃，退出码 {rc})"
         else:
-            print("程序正常退出（不是长跑程序）。监督结束。")
+            emit("watch", "程序正常退出（不是长跑程序）。监督结束。")
             return True
 
         last_crash = crash
         fixes += 1
         card = load_casebook(crash)            # 分诊：先翻病历
         if card:
-            print("📋 病历库命中既往病例——历史修法直接喂给 Agent（省定位推理）")
+            emit("watch", "📋 病历库命中既往病例——历史修法直接喂给 Agent")
         messages = [{"role": "system", "content": WATCH_PROMPT},
                     {"role": "user", "content":
                      f"程序 {target} 崩溃，报错栈：\n{crash}\n"
                      + (f"\n历史病历（此前修过同类型问题）：\n{card}\n请参考执行修复。"
                         if card else "请定位修复。")}]
-        answer = run_loop(messages, DEBUG_TOOLS, max_rounds=12)
+        answer = run_loop(messages, DEBUG_TOOLS, max_rounds=12,
+                          on_event=emit)       # 修复过程事件与监督直播合流
         bad_file, _ = audit_test_changes()     # 防作弊终审
         if bad_file:
-            print(f"🚨 防作弊裁判：{bad_file} 的断言被删改！"
-                  f"git checkout -- {bad_file} 回滚。")
+            emit("watch", f"🚨 防作弊裁判：{bad_file} 的断言被删改！"
+                          f"git checkout -- {bad_file} 回滚。")
             return False
         # 修复完成 → 循环顶部重启程序继续监督
 
-    print(f"\n😢 修了 {MAX_FIXES} 次仍在崩——队医放手，人工接管。最后报错：\n{last_crash}")
+    emit("watch", f"😢 修了 {MAX_FIXES} 次仍在崩——队医放手，人工接管。最后报错：\n{last_crash}")
     return False
 
 

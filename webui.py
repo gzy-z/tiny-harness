@@ -17,7 +17,7 @@ from mcp_client import call_mcp_tool, list_mcp_tools, to_menu_item
 from context import evict_if_over, estimate_tokens
 from loop import run_loop
 from tools import tool_to_schema
-from debug_agent import run_tests  # 组合根第五次复用：借调试 Agent 的测试刀（import 即注册 TOOL_FUNCS）
+from debug_agent import run_tests, watch_mode  # 组合根第五次复用：测试刀 + 监督直播（import 即注册）
 
 from datetime import date    # 顶部 import 区
 
@@ -30,6 +30,24 @@ INDEX_HTML = Path(__file__).resolve().parent / "static" / "index.html"
 WEB_TOOLS = [t for t in TOOLS if t["function"]["name"] != "run_command"]
 # 借入调试 Agent 的 run_tests——网页里也能指挥它修红测试（浏览器版调试模式）
 WEB_TOOLS.append(tool_to_schema(run_tests))
+
+# ---------- 监督直播：SSE 管道注册处 ----------
+_current_emit = None   # 工具执行时的直播出口（busy 锁保证单任务，全局单值安全）
+
+
+def watch_program(target):
+    """监督一个 Python 程序（如 worker.py）：盯着它运行，崩溃自动修复并重启，直到连续健康
+
+    Args:
+        target: 程序文件名（工作区内，如 worker.py）
+    """
+    ok = watch_mode(target, on_event=_current_emit)
+    return "✅ 监督通过：程序已自愈（过程见监督直播）" if ok \
+        else "😢 监督未通过：多次修复仍崩，建议人工查看"
+
+
+WEB_TOOLS.append(tool_to_schema(watch_program))
+TOOL_FUNCS["watch_program"] = watch_program
 # ---- 组合根：挂载 MCP 外部工具（仿 agent.py，挂了也不熄火）----
 try:
     _mounted = []
@@ -92,8 +110,10 @@ def chat(body: dict):
     q = queue.Queue()
 
     def worker():
+        global _current_emit
         try:
             put = lambda kind, text: q.put({"kind": kind, "text": text})
+            _current_emit = put     # 直播管道注册：watch_program 等工具内事件走同一条 SSE
             answer = run_loop(
                 messages, WEB_TOOLS, max_rounds=16,   # 调试类任务贵（每跑一次测试占一圈），预算发足
                 on_event=put,      # 引擎事件（round/tool_call/...）
@@ -103,6 +123,7 @@ def chat(body: dict):
         except Exception as e:            # 引擎崩了也要给浏览器一个交代
             q.put({"kind": "error", "text": f"{type(e).__name__}: {e}"})
         finally:
+            _current_emit = None          # 直播管道注销（下个任务重新注册）
             q.put(None)                   # 结束哨兵：流到此为止
             busy.release()
 

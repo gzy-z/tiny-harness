@@ -71,7 +71,7 @@
 const log = document.getElementById("log");
 const q = document.getElementById("q");
 const status = document.getElementById("status");
-let thinkBox = null, toolBox = null;   // 本轮的折叠块引用
+let thinkBox = null, toolBox = null, watchBox = null;   // 本轮的折叠块引用
 
 function add(cls, text) {
   const d = document.createElement("div");
@@ -90,6 +90,18 @@ function thinkStream(text) {
     log.appendChild(thinkBox);
   }
   thinkBox.querySelector(".body").textContent += text;
+  log.scrollTop = log.scrollHeight;
+}
+
+/* ---- 监督直播：程序心跳逐行流进独立折叠块，收尾收起 ---- */
+function watchStream(text) {
+  if (!watchBox) {
+    watchBox = document.createElement("details");
+    watchBox.className = "fold"; watchBox.open = true;
+    watchBox.innerHTML = '<summary>📡 监督直播</summary><div class="body"></div>';
+    log.appendChild(watchBox);
+  }
+  watchBox.querySelector(".body").textContent += text;
   log.scrollTop = log.scrollHeight;
 }
 
@@ -184,6 +196,10 @@ function closeTypewriter(fallbackText) {
     thinkBox.open = false;
     thinkBox.querySelector("summary").textContent = "✻ 已深度思考";
   }
+  if (watchBox) {                                        // 直播块收起
+    watchBox.open = false;
+    watchBox.querySelector("summary").textContent = "📡 监督直播（已结束）";
+  }
 }
 
 async function send() {
@@ -191,7 +207,7 @@ async function send() {
   if (!text) return;
   q.value = "";
   add("user", "> " + text);
-  thinkBox = null; toolBox = null;                       // 新一轮新折叠块
+  thinkBox = null; toolBox = null; watchBox = null;      // 新一轮新折叠块
   status.textContent = "思考中…";
   const resp = await fetch("/chat", {
     method: "POST",
@@ -212,6 +228,7 @@ async function send() {
       const ev = JSON.parse(p.slice(6));
       if (ev.kind === "final") closeTypewriter(ev.text);
       else if (ev.kind === "think") thinkStream(ev.text);
+      else if (ev.kind === "watch") watchStream(ev.text);
       else if (ev.kind === "answer") typewrite("answer", ev.text);
       else if (["round", "tool_call", "tool_result"].includes(ev.kind)) toolLog(ev.kind, ev.text);
       else if (ev.kind === "done") status.textContent = "空闲";
