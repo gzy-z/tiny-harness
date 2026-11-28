@@ -67,14 +67,55 @@ def cut(src_raw, ss, to, speed, name):
     return out
 
 
+def make_typing_card(tag, text, tail=2.5, cps=0.16):
+    """打字机卡：文本逐字浮现（每 0.16s 多一个字），打完停 tail 秒
+    返回微段列表（拼进总 parts）"""
+    parts = []
+    for k in range(1, len(text) + 1):
+        tf = BUILD / f"ty_{tag}_{k}.txt"
+        tf.write_text(text[:k], encoding="utf-8")
+        out = str(BUILD / f"ty_{tag}_{k}.mp4")
+        run("-y", "-f", "lavfi", "-i", f"color=c=black:s={SIZE}:d=0.16:r={FPS}",
+            "-vf", (f"drawtext=fontfile='{FONT}':textfile='{esc(tf)}'"
+                    f":fontcolor=white:fontsize=44:line_spacing=20"
+                    f":x=(w-text_w)/2:y=(h-text_h)/2"),
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", out)
+        parts.append(out)
+    # 尾停：完整文本定格
+    tf = BUILD / f"ty_{tag}_end.txt"
+    tf.write_text(text, encoding="utf-8")
+    out = str(BUILD / f"ty_{tag}_end.mp4")
+    run("-y", "-f", "lavfi", "-i", f"color=c=black:s={SIZE}:d={tail}:r={FPS}",
+        "-vf", (f"drawtext=fontfile='{FONT}':textfile='{esc(tf)}'"
+                f":fontcolor=white:fontsize=44:line_spacing=20"
+                f":x=(w-text_w)/2:y=(h-text_h)/2"),
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", out)
+    parts.append(out)
+    return parts
+
+
 # ---------- 流水线（素材段全面 2x，只留收官原速——节奏紧凑） ----------
 parts = []
 parts.append(make_card(0, *CARDS[0]))
 parts.append(make_card(1, *CARDS[1]))
 parts.append(cut(RAW, 0, 62, 2, "segABC"))     # 输入+崩溃+修复+二段监督 全 2x
 parts.append(cut(RAW, 62, 67, 1, "segD"))      # ✅ + 📊 收官（原速=呼吸感）
-for i, (t, d, c) in enumerate(CARDS[2:], start=2):
+for i, (t, d, c) in enumerate(CARDS[2:6], start=2):   # 概念/实验设定 4 张散卡
     parts.append(make_card(i, t, d, c))
+
+# ---------- 后半：两张打字机总结长卡 + 链接尾卡 ----------
+parts += make_typing_card("A",
+    "对照实验结果——\n"
+    "无病历：16,939 tokens，一次自愈；\n"
+    "有病历：41,564 和 52,697。\n"
+    "病历库让修复贵了 3 倍，\n负优化。")
+parts += make_typing_card("B",
+    "病历全文塞进上下文，每一轮都在重发；\n"
+    "简单 bug 省下的推理费，盖不住注入费。\n"
+    "教训：注入信息的价值密度，\n"
+    "必须高于它占用的上下文。\n"
+    "敢用数据，杀死自己的设计。")
+parts.append(make_card(99, "github.com/gzy-z/tiny-harness\n实验数据全在 notes/", 5, "#58a6ff"))
 
 lst = BUILD / "concat.txt"
 lst.write_text("".join(f"file '{p}'\n" for p in parts), encoding="utf-8")
