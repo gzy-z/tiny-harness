@@ -22,5 +22,6 @@ failed_*.json
 docs/*.mp4
 
 # 个人面试材料（谈资卡等，不公开）
-notes/talking_points.mddocs/frames/
+notes/talking_points.md
+docs/frames/
 docs/bgm.wav
