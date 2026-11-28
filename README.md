@@ -1,12 +1,12 @@
 # tiny-harness 🔌
 
-> 从零自研的迷你 Agent Harness —— 不依赖任何 Agent 框架，10 天从第一次 API 调用长成即插即用的 Agent 平台。
+> 从零自研的迷你 Agent Harness —— 不依赖任何 Agent 框架，18 天从第一次 API 调用长成即插即用的 Agent 平台。
 
-一个能**列计划、派子 Agent、执行命令（带人工确认门）、精准编辑文件、动态挂载 MCP 外部工具、跨会话记忆检索（RAG）**的命令行 Agent，以及支撑它的整套工程质量体系（六层防御、21 个测试哨兵、上下文三层管理、自建评测集）。
+一个能**列计划、派子 Agent、执行命令（带人工确认门）、精准编辑文件、动态挂载 MCP 外部工具、跨会话记忆检索（RAG）**的命令行 Agent，外加一个**三模式调试 Agent**（红测试 / 症状复现 / 实时监督常驻进程），以及支撑它们的整套工程质量体系（六层防御、28 个测试哨兵、上下文三层管理、自建评测集）。
 
 ![demo](docs/demo_hd.gif)
 
-> 📖 配套博文：[《我的 Agent 自己学会了记住用户：一次计划外的涌现》](https://juejin.cn/post/7696343485905666067)（掘金） · 📺 [demo 演示视频](https://www.bilibili.com/video/BV1Ezp16XEBw/)（B 站）
+> 📖 配套博文一：[《我的 Agent 自己学会了记住用户：一次计划外的涌现》](https://juejin.cn/post/7696343485905666067) · 博文二：[《我给调试 Agent 建了病历库，然后被对照实验打脸了》](https://juejin.cn/post/7712783109390516287)（掘金） · 📺 [演示视频一](https://www.bilibili.com/video/BV1Ezp16XEBw/) · [演示视频二](https://www.bilibili.com/video/BV1gx1TzBE9s/)（B 站）
 
 ## ✨ 特性
 
@@ -20,8 +20,8 @@
 - **会话持久化**：JSONL 逐轮落盘，重启可选择恢复或开新
 - **评测系统**（`eval.py`）：任务集 + 机器裁判 + 跑批统计 + 故障注入 A/B——单次数字=抽签，跑批才有统计意义
 - **长期记忆 / RAG**（`memory.py`）：notes/ 知识库 + BM25 检索（字符 bigram 分词，指纹感知缓存）——`search_memory` 让 Agent 跨会话记忆、回答可溯源，Agent 甚至自发用 `write_file` 写用户档案，涌现出记忆的写入端；embedding 通道 404 后的零依赖工业标准实现
-- **Web UI**（`webui.py` + `static/`）：FastAPI + SSE 流式聊天——字级打字机（思考/回答分色逐字流出）、MCP 外部工具可点、一键新会话，点开链接即可试玩
-- **调试 Agent**（`debug_agent.py`）：SWE-agent 迷你版——红测试进、绿测试出。Agent 自主定位、最小修改、自跑全量回归，外壳终审不采信模型自述（靶场：`debug_target.py`）
+- **Web UI**（`webui.py` + `static/`）：FastAPI + SSE 流式聊天——字级打字机（思考/回答分色逐字流出）、工具日志折叠、Markdown 渲染（先转义防 XSS）、一键新会话；还能在网页里指挥调试 Agent 修红测试、📡 直播监督它盯守常驻进程，点开链接即可试玩
+- **调试 Agent**（`debug_agent.py`）：SWE-agent 迷你版，三模式——**红测试**（红进绿出）/ **症状模式**（症状描述 → 自造复现测试 → 修到绿）/ **监督模式**（Popen 实时读流盯守常驻进程：崩溃 → 分诊 → 修复 → 重启 → 病例归档）。外壳终审不采信模型自述，**进程退出码是运行时唯一裁判**（"打印错误 ≠ 发生错误"）；token 仪表全程报账（靶场：`calc.py` / `worker.py`）
 
 ## 🛡️ 六层防御纵深
 
@@ -48,8 +48,8 @@ memory.py    长期记忆：notes/ 切块索引 + BM25 top-k 检索（RAG，零�
 webui.py     Web 门面：FastAPI + SSE + 线程队列中转（on_event 回调接浏览器）
 static/      极简前端：终端风聊天界面，引擎事件分色滚动
 eval.py      评测集：6 任务×N 次跑批 / 机器裁判 / 故障注入 A/B（给防御定价）
-test_*.py    21 个测试哨兵（含"每个 bug 一个哨兵"的回归传统）
-notes/       10 天开发日志（learning in public）
+test_*.py    28 个测试哨兵（含"每个 bug 一个哨兵"的回归传统）
+notes/       18 天开发日志（learning in public）+ 病历库 bugcases/
 ```
 
 ## 🚀 快速上手
@@ -73,8 +73,9 @@ copy .env.example .env    # 填入你的 LLM_API_KEY / LLM_BASE_URL / LLM_MODEL
 - **故障注入 A/B**（30% 节点故障模拟）：防御关 **4/15（27%）** vs 防御开 **15/15（100%）** 成功率——代价是 2× 延迟，token 持平（失败请求发出前即被拦截）
 - 评测任务集基准：6 任务 × 3 次 **18/18**，含 RAG 检索任务（memory_recall 3/3）；成本分层：读（1.9k~2.9k）< 改（4.6k~5.6k）< 生成（8.4k）
 - 历史压缩：整场对话压至 **421 tokens**
+- **病历库复利对照实验（负结果）**：无病历 **16,939** tokens vs 有病历 **41,564 / 52,697** tokens——病历全文每轮注入，负优化约 **3×**；信息价值密度低于占用空间的上下文，注入即是负担。修复方向已立字据：摘要化注入 / 复杂度分诊 / 症状匹配
 - RAG 闭环：Agent 自发 write_file 写用户档案 + 指纹感知缓存自动重建 → 跨会话记住用户
-- 测试：21 绿 2.5s（pytest 收集优化 182s→2.5s）
+- 测试：28 绿 2.6s（pytest 收集优化 182s→2.5s）
 
 ## 📖 这个仓库怎么读
 
