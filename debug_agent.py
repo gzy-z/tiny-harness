@@ -33,7 +33,8 @@ def run_tests(target=""):
 
 
 DEBUG_TOOLS = [t for t in TOOLS if t["function"]["name"] in
-               ("read_file", "write_file", "str_replace", "list_dir", "now", "search_memory")]
+               ("read_file", "write_file", "str_replace", "list_dir", "grep",
+                "now", "search_memory")]   # grep：多文件定位的望远镜（Day21 新刀）
 DEBUG_TOOLS.append(tool_to_schema(run_tests))
 
 

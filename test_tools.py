@@ -37,3 +37,18 @@ def test_str_replace_fail_keeps_original():
         assert p.read_text(encoding="utf-8") == "a\na\n" # 原文未被动过
     finally:
         p.unlink()
+
+def test_grep_finds_target():
+    from tools import grep
+    out = grep("load_config", "shop")
+    assert "shop/config.py:" in out          # 定义处
+    assert "shop/runner.py:" in out          # 引用处也搜得到
+
+
+def test_grep_no_hit_and_skip_dirs():
+    from tools import grep
+    # 令牌拆开拼：搜全仓库找"不存在的词"会命中测试自己的字面量（自指陷阱）
+    token = "zzz_" + "no_such" + "_token"
+    out = grep(token)
+    assert "无命中" in out
+    assert "fossils" not in out and ".venv" not in out   # 跳过目录没被扫

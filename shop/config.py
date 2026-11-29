@@ -1,0 +1,19 @@
+"""config.py —— 店铺配置：默认值 + 外部 JSON 合并。"""
+
+import json
+
+DEFAULTS = {"discount": 0.9, "tax_rate": 0.07, "currency": "CNY"}
+
+
+def load_config(overrides=None):
+    """读取配置。契约：返回的字段必须是可直接参与运算的类型（浮点数算折扣、税率）。
+
+    Args:
+        overrides: 运行时覆盖项字典（可选）
+    """
+    raw = '{"discount": "0.9", "tax_rate": "0.07", "currency": "CNY"}'   # 模拟外部 JSON
+    cfg = dict(DEFAULTS)
+    cfg.update(json.loads(raw))
+    if overrides:
+        cfg.update(overrides)
+    return cfg

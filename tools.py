@@ -187,7 +187,39 @@ def search_memory(query):
         return "记忆库无命中。"
     return "\n\n---\n\n".join(
         f"[相关度{s:.1f} | {d['source']}] {d['text'][:400]}" for s, d in hits)
-TOOLS = [tool_to_schema(f) for f in (read_file, write_file, list_dir, run_command, str_replace, now,todo_write,search_memory)]
+def grep(pattern: str, path: str = ".", regex: bool = False) -> str:
+    """跨文件内容搜索——多文件项目的望远镜：不逐个打开文件就能定位目标文本在哪。
+    Args:
+        pattern: 要搜索的文本（默认字面量匹配；正则转义容易出错，除非必要别开 regex）
+        path: 搜索起始目录，默认当前目录
+        regex: 设为 true 时 pattern 按正则表达式处理
+    """
+    import re as _re
+    try:
+        matcher = _re.compile(pattern) if regex else None
+    except _re.error as e:
+        return f"正则无效: {e}"
+    SKIP = {".venv", "__pycache__", ".git", ".pytest_cache", "fossils",
+            "tmp_eval", "tmp_batch", "docs"}
+    hits, scanned = [], 0
+    for p in Path(path).rglob("*.py"):
+        if any(part in SKIP for part in p.parts):
+            continue
+        scanned += 1
+        try:
+            lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
+        except Exception:  # noqa: BLE001
+            continue                      # 一个文件读不动不拖垮整个搜索
+        for i, line in enumerate(lines, 1):
+            if (matcher.search(line) if matcher else pattern in line):
+                hits.append(f"{p.as_posix()}:{i}: {line.strip()[:160]}")
+                if len(hits) >= 60:       # 报文截断：不许裸奔进上下文
+                    return f"命中 60+ 处（已截断，扫描 {scanned} 个 .py）：\n" + "\n".join(hits)
+    if not hits:
+        return f"无命中（扫描 {scanned} 个 .py 文件）。试试更短的词，或检查路径。"
+    return f"命中 {len(hits)} 处（扫描 {scanned} 个 .py 文件）：\n" + "\n".join(hits)
+
+TOOLS = [tool_to_schema(f) for f in (read_file, write_file, list_dir, run_command, str_replace, now, todo_write, search_memory, grep)]
 
 TOOL_FUNCS = {
     "read_file": read_file,
@@ -197,5 +229,6 @@ TOOL_FUNCS = {
     "str_replace": str_replace,
     "now": now,
     "todo_write":todo_write,
-    "search_memory":search_memory
+    "search_memory":search_memory,
+    "grep":grep
 }
