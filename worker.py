@@ -7,9 +7,10 @@ BATCH = 0
 while True:
     BATCH += 1
     print(f"[批次 {BATCH}] 处理中...", flush=True)
-    if BATCH == 9:
-        raise ValueError(f"批次 {BATCH} 配置缺失")   # 实验雷：可命中病历的病种（在 try 外，考容错边界）
     try:
+        # 配置缺失同样属于"坏批"：必须纳入容错边界，否则会穿透 try 拖垮整条流水线
+        if BATCH == 9:
+            raise ValueError(f"批次 {BATCH} 配置缺失")
         if BATCH == 3:
             _ = 10 / (BATCH - 3)  # ← 除零雷：批次 3 分母为 0，ZeroDivisionError
         if BATCH == 7:
