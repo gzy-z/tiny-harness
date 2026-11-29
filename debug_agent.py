@@ -120,10 +120,14 @@ def audit_test_changes():
     return None, None
 
 
+MIN_SYMPTOM_OVERLAP = 2   # D组字据：症状词重合不足 = 疑似病例，不进处方通道
+
+
 def load_casebook(crash):
     """分诊：按症状挑最像的病历，只带回处方一行（不注入全文）。
     全文注入的教训（对照实验 3× 负优化字据）：注入的信息密度必须高于它占的空间。
-    规则：病种不符不选 / 无处方段的旧卡不选 / 未结案卡不选——没验证过的数据不进机器通道。"""
+    规则：病种不符不选 / 无处方段的旧卡不选 / 未结案卡不选——没验证过的数据不进机器通道。
+    D组字据：弱匹配（重合 < 2 词）闭嘴——疑似病例不进处方通道，方向错的处方再小也是负资产。"""
     if not CASEBOOK.exists():
         return None
     err_line = [l.strip() for l in crash.split("\n") if l.strip()][-1]
@@ -144,6 +148,8 @@ def load_casebook(crash):
         score = sum(1 for w in words if w in symptom)
         if score > best_score:          # 软排序：症状关键词重合度
             best, best_score = rx, score
+    if best_score < MIN_SYMPTOM_OVERLAP:
+        return None                     # 疑似病例：宁可沉默，不给方向存疑的处方
     return best
 
 

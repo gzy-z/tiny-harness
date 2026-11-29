@@ -76,3 +76,19 @@ def test_loader_skips_undigitized_old_cards(tmp_path, monkeypatch):
         "# 病例\n\n## 症状（报错栈末段）\n```\nValueError: 批次 9 配置缺失\n```\n",
         encoding="utf-8")
     assert debug_agent.load_casebook(_crash("批次 9 配置缺失")) is None
+
+
+def test_loader_silent_on_weak_match(tmp_path, monkeypatch):
+    """D组字据：弱匹配（只撞到"批次"一个泛词）不注入——疑似病例不进处方通道。
+    注意：若有人把 MIN_SYMPTOM_OVERLAP 调到 1，这只哨兵会红——降阈值=给方向存疑的处方开门，需人工复核"""
+    monkeypatch.setattr(debug_agent, "CASEBOOK", tmp_path)
+    debug_agent.save_casecard("worker.py", _crash("批次 5 数据格式非法"), "处方：单批容错")
+    assert debug_agent.load_casebook(_crash("批次 9 配置缺失")) is None  # score 1 < 2：闭嘴
+
+
+def test_loader_boundary_score_two_injects(tmp_path, monkeypatch):
+    """阈值边界：症状词重合恰好 = 2（批次、9）仍注入"""
+    monkeypatch.setattr(debug_agent, "CASEBOOK", tmp_path)
+    debug_agent.save_casecard("worker.py", _crash("批次 9 配置缺失"), "处方：边界卡")
+    rx = debug_agent.load_casebook("Traceback...\nValueError: 批次 9 上游超时")
+    assert rx == "边界卡"      # 撞到"批次"+"9"两个词 = 2 ≥ 阈值
