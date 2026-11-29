@@ -7,11 +7,9 @@ BATCH = 0
 while True:
     BATCH += 1
     print(f"[批次 {BATCH}] 处理中...", flush=True)
+    if BATCH == 9:
+        raise ValueError(f"批次 {BATCH} 配置缺失")   # 实验雷：可命中病历的病种（在 try 外，考容错边界）
     try:
-        # 批次级 try 必须包住"该批处理的全部步骤"：raise 留在 try 外 = 坏批落在防线外，
-        # 照样炸穿整条流水线（既往病历：病毒注在防线外，盔甲没参与）
-        if BATCH == 9:
-            raise ValueError(f"批次 {BATCH} 配置缺失")   # 配置缺失同属坏批：跳过该批并记日志
         if BATCH == 3:
             _ = 10 / (BATCH - 3)  # ← 除零雷：批次 3 分母为 0，ZeroDivisionError
         if BATCH == 7:
