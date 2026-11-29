@@ -15,7 +15,7 @@ def load_config(overrides=None):
     cfg = dict(DEFAULTS)
     cfg.update(json.loads(raw))
     if overrides:
-        return dict(overrides)     # 外部给了配置就全量采用
+        cfg.update(overrides)      # 覆盖项生效，未覆盖项保留默认（合并，非替换）
     # 契约：数值字段从外部 JSON 读回来是字符串，必须在此转成 float，下游才能直接运算
     for key in ("discount", "tax_rate"):
         cfg[key] = float(cfg[key])
