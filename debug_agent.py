@@ -144,8 +144,12 @@ def load_casebook(crash):
         rx = text.split("## 处方", 1)[1].split("\n", 1)[1].split("##", 1)[0].strip()
         if not rx or rx.startswith("（未结案"):
             continue                    # 未结案：处方未经测试验证
-        symptom = text.split("## 症状", 1)[1].split("\n", 1)[1].split("##", 1)[0]
-        score = sum(1 for w in words if w in symptom)
+        symptom_block = text.split("## 症状", 1)[1].split("\n", 1)[1].split("##", 1)[0]
+        # 只跟卡里自己的错误行比（症状对症状）——整块 traceback 里混着行号/文件名脚手架，
+        # "line 9" 会让崩溃词"9"假命中（哨兵抓的实锤）
+        err_in_card = next((l.strip() for l in symptom_block.split("\n")
+                            if l.strip().startswith(err_type)), "")
+        score = sum(1 for w in words if w in err_in_card)
         if score > best_score:          # 软排序：症状关键词重合度
             best, best_score = rx, score
     if best_score < MIN_SYMPTOM_OVERLAP:
