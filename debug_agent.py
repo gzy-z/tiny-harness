@@ -184,7 +184,7 @@ def save_casecard(target, crash, answer):
         f"## 涉及程序\n{target}\n\n"
         f"## 根因与修法（完整复盘，供人深读）\n{answer}\n",
         encoding="utf-8")
-    print(f"📋 已归档病例卡：{card}" + ("（未结案）" if exhausted else "（含处方）"))
+    return card, ("未结案" if exhausted else "含处方")   # 归档事件由调用方 emit（跑批 collector 要收）
 
 
 def watch_mode(target, on_event=None):
@@ -219,7 +219,8 @@ def watch_mode(target, on_event=None):
                 emit("watch", f"✅ 连续 {WATCH_OK_LINES} 行无异常——监督通过（修复 {fixes} 次后自愈）")
                 proc.terminate()
                 if fixes > 0 and last_crash and answer:
-                    save_casecard(target, last_crash, answer)   # 修好的病归档复利
+                    card, status = save_casecard(target, last_crash, answer)  # 修好的病归档复利
+                    emit("watch", f"📋 已归档病例卡：{card}（{status}）")
                 return True
         # 流到 EOF：进程宣判——退出码是运行时的唯一裁判
         rc = proc.wait()

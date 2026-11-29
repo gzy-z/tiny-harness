@@ -16,6 +16,7 @@
   （六发数据的干净分界：手术带 ≤19k / 漫游带 ≥37k）
 
 用法：.venv\\Scripts\\python experiment_batch.py   （约 40~60 分钟，可挂着）
+中途看战况：type tmp_batch\\experiment_batch.md   （跑期间报表在 tmp，收官才拷进 notes/）
 """
 
 import os
@@ -34,7 +35,9 @@ import debug_agent  # noqa: E402
 
 N_RUNS = 4                 # 每条件跑几次
 BLOWUP_LINE = 30_000       # 爆表线：漫游带下界
-REPORT = ROOT / "notes/experiment_batch.md"
+TMP = ROOT / "tmp_batch"
+REPORT_DURING_RUN = TMP / "experiment_batch.md"   # 跑期间写 tmp（ignored）——写 notes/ 会踩 watch_mode 内部安全带（首版实锤）
+REPORT_FINAL = ROOT / "notes/experiment_batch.md"  # 收官才拷进真库
 TOKEN_RE = re.compile(r"消耗 (\d+) tokens（发送 (\d+) / 生成 (\d+)")
 
 # 条件 -> 钉死的卡库（从真库/流放地拷进 tmp_batch/<条件名>/）
@@ -52,7 +55,7 @@ def git(*args):
 
 def setup_condition(name, card_paths):
     """卡库钉死：独立目录 + 只放该条件的卡。真库一个字不碰。"""
-    d = ROOT / "tmp_batch" / name
+    d = TMP / name
     if d.exists():
         shutil.rmtree(d)
     d.mkdir(parents=True)
@@ -93,11 +96,10 @@ def one_run(cond, pinned, run_idx):
         if f.name not in pinned_names:
             f.unlink()
 
-    # 脏检查（安全带）：自家报表不算脏——report() 每跑都写 notes/experiment_batch.md
-    dirty = [l for l in git("status", "--porcelain").stdout.split("\n")
-             if l.strip() and "experiment_batch.md" not in l]
+    # 脏检查（安全带）：报表在 tmp_batch/（ignored），跑期间真库零写入——这里再脏就是真事故
+    dirty = git("status", "--porcelain").stdout.strip()
     if dirty:
-        print(f"    ⛔ 工作区不干净，中止（跑批条件被破坏）：{dirty}")
+        print(f"    ⛔ 工作区不干净，中止（跑批条件被破坏）：{dirty[:200]}")
         sys.exit(1)
 
     cap = {"tokens": None, "send": 0, "gen": 0, "card": "无归档"}
@@ -114,6 +116,10 @@ def one_run(cond, pinned, run_idx):
 
     print(f"  ▶ [{cond}] 第 {run_idx + 1}/{N_RUNS} 跑  {datetime.now():%H:%M:%S}")
     watch_ok = debug_agent.watch_mode("worker.py", on_event=collector)
+
+    if cap["tokens"] is None:                        # 没报账=没跑过 LLM=基建问题≠实验数据
+        print("    ⛔ 本跑未报账（安全带/环境问题）——基建失败要大声中止，不许记成 0 入账废行")
+        sys.exit(1)
 
     diff = git("diff", "--stat", "worker.py").stdout.strip().split("\n")[-1]
     quality = quality_judge()
@@ -149,7 +155,7 @@ def report(results):
                 f"质量全过 {sum(all(r['quality'].values()) for r in rs)}/{len(rs)}")
     lines += ["", f"> 生成时间 {datetime.now():%Y-%m-%d %H:%M} · "
                   "判定解读由人写（数据不说话，人说话）"]
-    REPORT.write_text("\n".join(lines), encoding="utf-8")
+    REPORT_DURING_RUN.write_text("\n".join(lines), encoding="utf-8")
 
 
 def main():
@@ -160,7 +166,8 @@ def main():
             results.append(one_run(cond, cards, i))
             report(results)                          # 每跑都落盘（长跑防翻车）
             print(f"  ✅ 第 {i + 1} 跑入账：{(results[-1]['tokens'] or 0):,} tokens\n")
-    print(f"\n全部完成：{REPORT}")
+    shutil.copy(REPORT_DURING_RUN, REPORT_FINAL)     # 收官才进真库（跑期间写 notes/ 会踩 watch 内部安全带）
+    print(f"\n全部完成：{REPORT_FINAL}（战况原始版：{REPORT_DURING_RUN}）")
 
 
 if __name__ == "__main__":
