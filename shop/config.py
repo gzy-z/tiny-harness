@@ -16,4 +16,7 @@ def load_config(overrides=None):
     cfg.update(json.loads(raw))
     if overrides:
         cfg.update(overrides)
+    # 契约：数值字段从外部 JSON 读回来是字符串，必须在此转成 float，下游才能直接运算
+    for key in ("discount", "tax_rate"):
+        cfg[key] = float(cfg[key])
     return cfg
