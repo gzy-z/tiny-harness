@@ -52,3 +52,10 @@ def test_grep_no_hit_and_skip_dirs():
     out = grep(token)
     assert "无命中" in out
     assert "fossils" not in out and ".venv" not in out   # 跳过目录没被扫
+
+
+def test_grep_ignore_case_and_suffix(tmp_path):
+    from tools import grep
+    (tmp_path / "x.json").write_text('{"DISCOUNT": "0.9"}', encoding="utf-8")
+    out = grep("discount", str(tmp_path), suffix="*.json", ignore_case=True)
+    assert "x.json:" in out and "DISCOUNT" in out      # 大小写+配置文件盲区双补

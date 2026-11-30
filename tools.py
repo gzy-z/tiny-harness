@@ -187,22 +187,26 @@ def search_memory(query):
         return "记忆库无命中。"
     return "\n\n---\n\n".join(
         f"[相关度{s:.1f} | {d['source']}] {d['text'][:400]}" for s, d in hits)
-def grep(pattern: str, path: str = ".", regex: bool = False) -> str:
+def grep(pattern: str, path: str = ".", regex: bool = False,
+         ignore_case: bool = False, suffix: str = "*.py") -> str:
     """跨文件内容搜索——多文件项目的望远镜：不逐个打开文件就能定位目标文本在哪。
     Args:
         pattern: 要搜索的文本（默认字面量匹配；正则转义容易出错，除非必要别开 regex）
-        path: 搜索起始目录，默认当前目录
+        path: 搜索起始目录，默认当前目录（建议缩小范围防噪声）
         regex: 设为 true 时 pattern 按正则表达式处理
+        ignore_case: 设为 true 时忽略大小写
+        suffix: 文件名模式，默认 *.py（找配置雷时换 *.json / *.env 等）
     """
     import re as _re
+    flags = _re.IGNORECASE if ignore_case else 0
     try:
-        matcher = _re.compile(pattern) if regex else None
+        matcher = _re.compile(pattern, flags) if regex else None
     except _re.error as e:
         return f"正则无效: {e}"
     SKIP = {".venv", "__pycache__", ".git", ".pytest_cache", "fossils",
             "tmp_eval", "tmp_batch", "docs"}
     hits, scanned = [], 0
-    for p in Path(path).rglob("*.py"):
+    for p in Path(path).rglob(suffix):
         if any(part in SKIP for part in p.parts):
             continue
         scanned += 1
@@ -211,13 +215,20 @@ def grep(pattern: str, path: str = ".", regex: bool = False) -> str:
         except Exception:  # noqa: BLE001
             continue                      # 一个文件读不动不拖垮整个搜索
         for i, line in enumerate(lines, 1):
-            if (matcher.search(line) if matcher else pattern in line):
+            if matcher:
+                found = matcher.search(line)
+            elif ignore_case:
+                found = pattern.lower() in line.lower()
+            else:
+                found = pattern in line
+            if found:
                 hits.append(f"{p.as_posix()}:{i}: {line.strip()[:160]}")
                 if len(hits) >= 60:       # 报文截断：不许裸奔进上下文
-                    return f"命中 60+ 处（已截断，扫描 {scanned} 个 .py）：\n" + "\n".join(hits)
+                    return (f"命中 60+ 处（已截断——前 {scanned} 个文件就打满上限，"
+                            f"建议缩小 path 或换更具体的词）：\n" + "\n".join(hits))
     if not hits:
-        return f"无命中（扫描 {scanned} 个 .py 文件）。试试更短的词，或检查路径。"
-    return f"命中 {len(hits)} 处（扫描 {scanned} 个 .py 文件）：\n" + "\n".join(hits)
+        return f"无命中（扫描 {scanned} 个 {suffix} 文件）。试试更短的词，或检查路径。"
+    return f"命中 {len(hits)} 处（扫描 {scanned} 个 {suffix} 文件）：\n" + "\n".join(hits)
 
 TOOLS = [tool_to_schema(f) for f in (read_file, write_file, list_dir, run_command, str_replace, now, todo_write, search_memory, grep)]
 
