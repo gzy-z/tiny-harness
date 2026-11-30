@@ -2,7 +2,7 @@
 
 import json
 
-DEFAULTS = {"discount": 0.9, "tax_rate": 0.07, "currency": "CNY"}
+DEFAULTS = {"discount": 0.9, "tax_rate": 0.07, "weight_rate": 0.5, "currency": "CNY"}
 
 
 def load_config(overrides=None):
@@ -11,7 +11,8 @@ def load_config(overrides=None):
     Args:
         overrides: 运行时覆盖项字典（可选）
     """
-    raw = '{"discount": "0.9", "tax_rate": "0.07", "currency": "CNY"}'   # 模拟外部 JSON
+    raw = ('{"discount": "0.9", "tax_rate": "0.07", "weight_rate": "0.5",'
+           ' "currency": "CNY"}')   # 模拟外部 JSON
     cfg = dict(DEFAULTS)
     cfg.update(json.loads(raw))
     if overrides:

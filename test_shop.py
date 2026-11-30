@@ -22,3 +22,9 @@ def test_receipt_format():
 def test_receipt_with_partial_overrides():
     cfg = load_config({"discount": 0.8})
     assert receipt({"price": 10.0, "quantity": 2}, cfg) == "CNY 16.0"
+
+
+def test_total_weighted():
+    """运费加权：总价含 重量 × weight_rate（3 号雷症状现场）"""
+    cfg = load_config()
+    assert total({"price": 100.0, "quantity": 1, "weight": 2}, cfg) == 91.0
