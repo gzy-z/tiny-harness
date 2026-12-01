@@ -1,0 +1,45 @@
+"""test_selfcheck.py —— Agent 自体检探针（用调试 Agent 的规矩审它自己的武器库）。
+
+自检方法论（day21 三盲区课的直接应用）：调试 Agent 是"让指控消失"的律师，
+不能自诊——体检不存在，但检察官可以雇佣。本文件 = 检察官的指控书：
+每只探针瞄准一处审计时发现的潜伏病灶（测试没告状 / 裁判盲区 / 仪器缺陷）。
+
+故意不进 pytest.ini testpaths：杀完绿了再晋升为正式哨兵（哨兵看守裁判）。
+"""
+
+import os
+
+# 手术台不碰网络：llm.py import 门槛需要三个环境变量，垫假砖（test_casebook 同款）
+os.environ.setdefault("LLM_API_KEY", "test-dummy")
+os.environ.setdefault("LLM_BASE_URL", "http://localhost:9")
+os.environ.setdefault("LLM_MODEL", "test-model")
+
+
+def test_is_green_rejects_empty_collection():
+    """裁判盲区：空收集不是绿——"no tests ran" 意味着什么都没验证，不许判绿"""
+    import debug_agent
+    assert debug_agent.is_green("no tests ran in 0.01s") is False
+    # 反向钉住：真绿照旧放行
+    assert debug_agent.is_green("42 passed in 3.20s") is True
+
+
+def test_str_replace_on_crlf_file(tmp_path):
+    """仪器缺陷：CRLF 文件上，read_file 给模型看的视图剥掉了 \\r——
+    模型按视图构造的多行 old 在原文件里匹配不上（Windows 全境雷）"""
+    from tools import read_file, str_replace
+    f = tmp_path / "crlf.txt"
+    f.write_bytes("alpha\r\nbeta\r\n".encode("utf-8"))
+    shown = read_file(str(f))                    # 模型视角：无 \\r
+    assert "alpha" in shown and "\r" not in shown
+    out = str_replace(str(f), "alpha\nbeta", "ALPHA\nBETA")   # 模型会这样下刀
+    assert "手术成功" in out, f"CRLF 文件上按模型视图替换失败: {out}"
+    assert b"ALPHA" in f.read_bytes()
+
+
+def test_run_command_gate_fails_closed():
+    """确认门安全缺陷：无终端上下文拿不到 y 时——必须默认拒绝（fail-closed），
+    不许把异常炸出去。确认门拿不到确认 = 拒绝，而不是放行或崩溃"""
+    from tools import run_command
+    out = run_command("del 不存在的文件")        # 危险词触发确认门
+    assert any(k in out for k in ("拒绝", "确认", "无法")), f"门炸了或没拒绝: {out!r}"
+    assert not out.startswith("[退出码"), "门失效：命令真的执行了"
