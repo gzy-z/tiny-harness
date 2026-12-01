@@ -1,37 +1,92 @@
-"""llm.py — 发动机舱：模型客户端与带重试/替补的 chat() 调用"""
+"""llm.py — 发动机舱：通道注册表 + 通道级容错的 chat()/chat_stream()
+
+通道才是故障域，模型不是——三个替补模型挤同一中转站是假冗余（10-05 九连败
+实锤：通道一断，主力+替补全军覆没）。真冗余的粒度是通道：每通道独立
+(base_url, api_key, model)，主力躺了换整条通道，而不是换个名字重连同一条。
+"""
 
 import os
 import time
 from pathlib import Path
 
 from dotenv import load_dotenv
-from openai import OpenAI
+from openai import OpenAI, APIConnectionError
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
-client = OpenAI(
-    api_key=os.environ["LLM_API_KEY"],
-    base_url=os.environ["LLM_BASE_URL"],
-)
 MODEL = os.environ["LLM_MODEL"]
-FALLBACKS = ["glm-5.2", "kimi-k2.7-code"]   # 替补席：10-05 大逃杀幸存者（带工具历史·流式参数完好）
+FALLBACKS = ["glm-5.2", "kimi-k2.7-code"]   # 替补席：10-05 大逃杀幸存者（同通道内的模型替补）
+
+
+# ---------- 通道注册表：主力 + 可选备用（.env 里 LLM_BASE_URL_2 / _API_KEY_2 / _MODEL_2 递增） ----------
+def _load_channels():
+    chs = [{
+        "name": "main",
+        "base_url": os.environ["LLM_BASE_URL"],
+        "api_key": os.environ["LLM_API_KEY"],
+        "models": [MODEL] + FALLBACKS,
+    }]
+    i = 2
+    while os.environ.get(f"LLM_BASE_URL_{i}"):      # 有几条备用配几条，没有就只有主力
+        chs.append({
+            "name": f"backup{i}",
+            "base_url": os.environ[f"LLM_BASE_URL_{i}"],
+            "api_key": os.environ.get(f"LLM_API_KEY_{i}", os.environ["LLM_API_KEY"]),
+            "models": [os.environ[f"LLM_MODEL_{i}"]],
+        })
+        i += 1
+    return chs
+
+
+CHANNELS = _load_channels()
+
+_clients = {}      # 懒建缓存 {通道名: OpenAI}——备用通道用不到就不建
+
+
+def _client_for(ch):
+    """通道 → 它的专属 client。备用的 key/地址坏了也不影响别人。"""
+    if ch["name"] not in _clients:
+        _clients[ch["name"]] = OpenAI(api_key=ch["api_key"], base_url=ch["base_url"])
+    return _clients[ch["name"]]
+
+
+client = OpenAI(api_key=CHANNELS[0]["api_key"], base_url=CHANNELS[0]["base_url"])
+# ↑ 主力通道的直连 client（兼容诊断脚本 diag_*.py / compare_edit.py 的旧用法）
+
+
+def _candidates(override=None):
+    """候选序 = 通道 × 模型：主力通道全席 → 备用通道逐个。override 顶替主力模型位。"""
+    out = []
+    for ch in CHANNELS:
+        models = ([override] + FALLBACKS) if (override and ch is CHANNELS[0]) else ch["models"]
+        out += [(ch, m) for m in models]
+    return out
+
 
 def chat(**kwargs):
-    """生产级调用：先重试（指数退避 2s→4s），三连败就换替补模型"""
-    candidates = [kwargs.pop("model", None) or MODEL] + FALLBACKS
-    for i, m in enumerate(candidates):
+    """生产级调用：模型内重试（指数退避 2s→4s）→ 同通道换替补 → 换通道。
+    APIConnectionError（连不上）= 通道级信号：不耗同通道候选，直接换下一位。"""
+    cands = _candidates(kwargs.pop("model", None))
+    for i, (ch, m) in enumerate(cands):
         for attempt in range(3):
             try:
-                return client.chat.completions.create(model=m, **kwargs)
+                return _client_for(ch).chat.completions.create(model=m, **kwargs)
+            except APIConnectionError:
+                if i < len(cands) - 1:
+                    nxt = cands[i + 1]
+                    print(f"[{ch['name']}/{m}] 通道级故障（连不上）→ 换 {nxt[0]['name']}/{nxt[1]}]")
+                    break                   # 连不上重试没意义：换人
+                raise                       # 最后一位也连不上：真·全网瘫
             except Exception:
                 if attempt < 2:
                     wait = 2 ** (attempt + 1)          # 2秒 → 4秒，指数退避
-                    print(f"[{m} 第{attempt+1}次失败，{wait}秒后重试...]")
+                    print(f"[{ch['name']}/{m} 第{attempt+1}次失败，{wait}秒后重试...]")
                     time.sleep(wait)
-                elif i < len(candidates) - 1:
-                    print(f"[{m} 三连败 → 换替补 {candidates[i+1]}]")
+                elif i < len(cands) - 1:
+                    nxt = cands[i + 1]
+                    print(f"[{ch['name']}/{m} 三连败 → 换 {nxt[0]['name']}/{nxt[1]}]")
                 else:
-                    raise   # 三个模型都尽力了，真·全挂
+                    raise   # 所有通道所有模型都尽力了，真·全挂
 
 def chat_stream(**kwargs):
     show_think = kwargs.pop("show_thinking", True)
@@ -54,11 +109,11 @@ def chat_stream(**kwargs):
             print(text, end="", flush=True)
 
     emit_chunk = on_chunk or term_render
-    candidates = [kwargs.pop("model", None) or MODEL] + FALLBACKS
-    for i, m in enumerate(candidates):
+    cands = _candidates(kwargs.pop("model", None))
+    for i, (ch, m) in enumerate(cands):
         for attempt in range(3):
             try:
-                stream = client.chat.completions.create(
+                stream = _client_for(ch).chat.completions.create(
                     model=m, stream=True,
                     stream_options={"include_usage": True},   # 流末附账单（中转站已验证支持）
                     **kwargs)
@@ -112,12 +167,19 @@ def chat_stream(**kwargs):
                     raise ValueError("空响应：疑似网关返回了空流")
                 return msg, usage
 
+            except APIConnectionError:
+                if i < len(cands) - 1:
+                    nxt = cands[i + 1]
+                    print(f"\n[{ch['name']}/{m}] 通道级故障（连不上）→ 换 {nxt[0]['name']}/{nxt[1]}")
+                    break                   # 流还没开始就连不上：换通道，别重连死通道
+                raise
             except Exception:
                 if attempt < 2:
                     wait = 2 ** (attempt + 1)
                     print(f"\n[-- 输出中断，{wait}秒后重试（上方残段可忽略）--]")
                     time.sleep(wait)
-                elif i < len(candidates) - 1:
-                    print(f"[{m} 三连败 → 换替补 {candidates[i+1]}]")
+                elif i < len(cands) - 1:
+                    nxt = cands[i + 1]
+                    print(f"[{ch['name']}/{m} 三连败 → 换 {nxt[0]['name']}/{nxt[1]}]")
                 else:
                     raise
