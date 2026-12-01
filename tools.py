@@ -116,7 +116,11 @@ def run_command(cmd: str) -> str:
     """
     # ---- 确认门：危险命令先问人 ----
     if is_dangerous(cmd):
-        answer = input(f"\n⚠️  Agent 想执行可能有危险的命令:\n   {cmd}\n   输入 y 放行，其他任意键拒绝: ")
+        try:
+            answer = input(f"\n⚠️  Agent 想执行可能有危险的命令:\n   {cmd}\n   输入 y 放行，其他任意键拒绝: ")
+        except (OSError, EOFError):
+            # fail-closed：拿不到确认 = 拒绝，不放行也不崩
+            return f"无法获取用户确认，已默认拒绝执行该命令: {cmd}。请不要再次尝试，直接向用户说明被拒了。"
         if answer.strip().lower() != "y":
             return f"用户拒绝执行该命令: {cmd}。请不要再次尝试，直接向用户说明被拒了。"
     # ---- 真正的执行 ----

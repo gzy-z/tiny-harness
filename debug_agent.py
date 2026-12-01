@@ -264,7 +264,11 @@ def run_pytest(target):
 
 
 def is_green(report):
-    return "failed" not in report and "error" not in report.lower()
+    low = report.lower()
+    # 空收集不是绿："no tests ran" 意味着什么都没验证
+    if "no tests ran" in low:
+        return False
+    return "failed" not in report and "error" not in low
 
 
 def main():
