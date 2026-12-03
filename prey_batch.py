@@ -109,8 +109,12 @@ def arm(sha, label):
     print(f"  ▶ {label}：父提交 {parent[:10]}")
 
     tree = api(f"/git/trees/{parent}?recursive=1")
+    # 全树抓取（含 README/pyproject 等非 .py）——首版只抓 .py 的代价：4 发空包弹
+    # （test_readme_examples 读 README 验证行为，文件缺失=环境性红，非病因）
+    SKIP_EXT = {".png", ".jpg", ".ico", ".gif", ".pdf", ".svg"}
     py_files = [t["path"] for t in tree["tree"]
-                if t["path"].endswith(".py") and t["type"] == "blob"]
+                if t["type"] == "blob" and t.get("size", 0) < 200_000
+                and Path(t["path"]).suffix.lower() not in SKIP_EXT]
     for path in py_files:
         dst = d / path
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -127,12 +131,20 @@ def arm(sha, label):
         print(f"    测 {path}（取自修复提交）")
 
     (d / ".gitignore").write_text("__pycache__/\n", encoding="utf-8")
-    # 布雷即验雷：装弹态必须红——失败集非空
+    # 布雷即验雷：装弹态必须红，且红必须是"病因红"——缺文件/缺依赖的环境红
+    # 禁止开炮（首版教训：环境红混进指控集 → Agent 无病可修，4 发空包弹）
     acc = []
     for t in test_paths:
         r = subprocess.run([PY, "-m", "pytest", "-q", t], cwd=d, text=True,
                            capture_output=True, encoding="utf-8", errors="replace")
-        acc += re.findall(r"FAILED (\S+)", r.stdout or "")
+        out = r.stdout or ""
+        for env_sig in ("FileNotFoundError", "ModuleNotFoundError", "ImportError"):
+            if env_sig in out:
+                shutil.rmtree(d, ignore_errors=True)
+                raise RuntimeError(
+                    f"{label}：装弹残缺（{env_sig}——测试因缺文件/缺依赖而红，非病因），"
+                    f"禁止开炮。检查抓取清单或依赖")
+        acc += re.findall(r"FAILED (\S+)", out)
     if not acc:
         shutil.rmtree(d, ignore_errors=True)
         raise RuntimeError(f"{label}：装弹态全绿（父提交不犯这病）——任务无效，弃")
@@ -178,6 +190,10 @@ def write_report(results):
     lines = ["# 真实开源修复率（SWE-bench 配方·python-slugify 矿）", "",
              "预注册判定：PASS = 装弹指控集全部转绿且无新失败（外壳终审亲测，不采信 Agent 自述）",
              "每杀独立子进程（编辑准入疫苗每杀重置）；指控集与刀口全记录备查。", "",
+             "> 事故记录：首版装配只抓 .py，test_readme_examples 依赖的 README.md 缺失——",
+             "> 环境红混进指控集，4 发空包弹（~17 万 tokens 打空，判无效不计分）。",
+             "> 修复：全树抓取 + 装弹环境自检（FileNotFoundError/ModuleNotFoundError = 禁止开炮）。",
+             "",
              "| 猎 | issue / 病型 | tokens | 判定 | 备注 |", "|---|---|---|---|---|"]
     for r in results:
         lines.append(f"| {r['id']} | {r['issue']} | {r['tokens'] or 0:,} | "
