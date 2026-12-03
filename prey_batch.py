@@ -213,10 +213,22 @@ def write_report(results):
     print(f"\n报表：{REPORT}")
 
 
+def _results_from_state(st):
+    """报表从历史状态重建——arm 重跑不许让战果失忆（已杀记录永久计入）"""
+    results = list(DONE)
+    for sha, label in TASKS:
+        e = st.get(sha[:10])
+        if isinstance(e, dict) and e.get("stage", "").startswith("killed:"):
+            results.append({"id": f"batch-{sha[:10]}", "issue": label,
+                            "verdict": e["stage"].split(":", 1)[1],
+                            "tokens": e.get("tokens"), "note": e.get("note", "")})
+    return results
+
+
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
     st = load_state()
-    results = list(DONE)
+    results = _results_from_state(st)
     for sha, label in TASKS:
         tid = sha[:10]
         # 永久无效（父提交无病/修复无测试）：判定是确定性的，重试纯属浪费抓取
@@ -226,8 +238,10 @@ def main():
         if mode != "--kill":
             try:
                 d, tests = arm(sha, label)
-                st[tid] = {"stage": "armed", "tests": tests}
-                save_state(st)
+                if not (isinstance(st.get(tid), dict)
+                        and st[tid].get("stage", "").startswith("killed:")):
+                    st[tid] = {"stage": "armed", "tests": tests}   # 已杀状态不许覆写
+                    save_state(st)
             except Exception as e:
                 msg = str(e)
                 permanent = ("任务无效" in msg) or ("不含测试" in msg)
@@ -245,7 +259,8 @@ def main():
         res = hunt(d, st[tid]["tests"], label)
         res.update({"id": f"batch-{tid}", "issue": label})
         results.append(res)
-        st[tid]["stage"] = f"killed:{res['verdict']}"
+        st[tid].update({"stage": f"killed:{res['verdict']}",
+                        "tokens": res["tokens"], "note": res["note"]})
         save_state(st)
         write_report(results)
     write_report(results)
