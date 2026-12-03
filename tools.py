@@ -1,8 +1,41 @@
-"""tools.py 工具箱：7个工具函数 + 菜单自动生成（tool_to_schema）+ TOOL_FUNCS 注册表"""
+"""tools.py 工具箱：9 个工具函数 + 菜单自动生成（tool_to_schema）+ TOOL_FUNCS 注册表"""
 
+import os
 import subprocess
 from pathlib import Path
 import inspect
+
+# ---- 编辑准入制（Day23 疫苗）：本进程内被 read 过的文件才许下刀 ----
+_READ_LOG = set()
+
+
+def _gate_key(path) -> str:
+    """路径规范化为比对键（Windows 大小写/斜杠差异都归一）"""
+    return os.path.normcase(str(Path(path).resolve()))
+
+
+def _edit_gate(path: str, creating: bool = False):
+    """编辑准入制：没 read 过的现存文件拒绝 write_file/str_replace。
+    防的是"读旧/读串"式幻觉——Agent 引用来自过期版本或别的文件的内容直接改
+    （十杀里报错信息串变量就是微型形态）。读过之后又变了的层由 str_replace
+    唯一匹配防呆兜底。新文件创建不受限：不存在的东西没有过期记忆。"""
+    key = _gate_key(path)
+    if key in _READ_LOG:
+        return None                      # 读过：放行
+    p = Path(path)
+    if creating and not p.exists():
+        return None                      # 新建文件：放行
+    if not p.exists():
+        return f"文件不存在: {path}"
+    return (f"⛔ 编辑准入：{path} 本会话未 read 过——未读先改是幻觉高速路"
+            f"（引用可能来自过期版本或串台记忆）。先 read_file 看现状再下刀。")
+
+
+def _snapshot(text: str, cap: int = 6000) -> str:
+    """替换失败时附带的文件现场（截断保护：报文不裸奔进上下文）"""
+    return text[:cap] + ("\n…（已截断，完整内容请 read_file）" if len(text) > cap else "")
+
+
 
 def _py_type_to_json(py_type):
     """Python 类型 → JSON Schema 类型"""
@@ -66,6 +99,7 @@ def read_file(path: str, offset: int = 1, limit: int = 0) -> str:
         """
     try:
         lines = Path(path).read_text(encoding="utf-8").splitlines()
+        _READ_LOG.add(_gate_key(path))     # 编辑准入制：读过的文件才许下刀
         total = len(lines)
         if limit and limit > 0:      # 指定了行数：精准取段，不再截断
             picked = lines[offset - 1: offset - 1 + limit]
@@ -82,6 +116,9 @@ def write_file(path: str, content: str) -> str:
         content: 要写入的完整内容
     """
     try:
+        gate = _edit_gate(path, creating=True)
+        if gate:
+            return gate
         Path(path).write_text(content, encoding="utf-8")
         return f"已写入 {path}（{len(content)} 字符）"
     except Exception as e:  # noqa: BLE001
@@ -150,14 +187,21 @@ def str_replace(path: str, old: str, new: str) -> str:
             new: 替换后的新文本
         """
     try:
+        gate = _edit_gate(path)
+        if gate:
+            return gate
         p = Path(path)
         text = p.read_text(encoding="utf-8")
         count = text.count(old)
         if count == 0:
-            return "未找到要替换的文本。请先 read_file 查看原文，注意空格和缩进必须完全一致。"
+            # 疫苗一：失败自带现场——old 对不上多半是"读旧/读串"，
+            # 贴出当前文件让 Agent 一轮内自动纠偏（省一次 read 往返）
+            return ("未找到要替换的文本（old 与当前文件不符——引用可能来自过期版本或别的文件）。"
+                    "当前文件内容：\n" + _snapshot(text))
         if count > 1:
             return (f"该文本出现了 {count} 次，无法确定替换哪一处。"
-                    "请把 old 写得更长（带上前后行）使其唯一。")
+                    "请把 old 写得更长（带上前后行）使其唯一。"
+                    "当前文件内容：\n" + _snapshot(text))
         p.write_text(text.replace(old, new), encoding="utf-8")
         return f"手术成功：替换 1 处（{len(old)} 字符 → {len(new)} 字符）"
     except Exception as e:  # noqa: BLE001
