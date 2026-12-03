@@ -47,13 +47,15 @@ DONE = [
      "tokens": 19709, "verdict": "PASS", "note": "两阶段校验 vs 上游延迟落盘——同构异曲"},
 ]
 
-# 本批候选（sha, 标签）——挖矿人工完成（30 条历史里挑的 fix 类），装配/猎杀自动化
+# 本批候选（sha, 标签）——挖矿人工完成，装配/猎杀自动化。
+# 矿脉教训：DOJO 时代的 5 条脉全废（父提交已含修复，装弹自检判无效）——
+# 换 2024 经典线性史 + 第 1 页未试的主脉修复，判定权全交装弹自检
 TASKS = [
-    ("8f9a550a90", "#200 hard-cut 尾分隔符"),
-    ("cf6cd3dad4", "#201 ASCII 跳过转写"),
-    ("df37f92c53", "#195 大写十六进制引用"),
-    ("548b14fab3", "#197 截断保留合法输出"),
-    ("c9e9698c70", "#204 词边界分隔符保留"),
+    ("35aca636b3", "#208 trailing 分隔符（main 脉）"),
+    ("6aa0b0f4f4", "#203 替换逻辑简化加固"),
+    ("243354893e", "#149 特殊字符大写处理"),
+    ("e52c35e348", "#143 重音文本二次规范化"),
+    ("22d7e84b95", "#126 转写后端优先级"),
 ]
 
 
@@ -61,6 +63,11 @@ def _retry(fn, tries=5, wait=2, what=""):
     for i in range(tries):
         try:
             return fn()
+        except urllib.error.HTTPError as e:
+            if e.code == 403:
+                raise RuntimeError(              # 限流：重试纯烧配额，立刻弃疗
+                    "GitHub API 限流（403，未认证 60 发/小时）——等窗口重置再跑同一条命令，"
+                    "已抓的自动跳过") from e
         except Exception as e:
             print(f"    ... {what} 第{i+1}次失败: {type(e).__name__}")
             time.sleep(wait)
