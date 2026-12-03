@@ -219,15 +219,22 @@ def main():
     results = list(DONE)
     for sha, label in TASKS:
         tid = sha[:10]
+        # 永久无效（父提交无病/修复无测试）：判定是确定性的，重试纯属浪费抓取
+        if isinstance(st.get(tid), dict) and st[tid].get("stage") == "arm-fail-permanent":
+            print(f"  ⏭️ {label} 永久无效（历史判定），跳过")
+            continue
         if mode != "--kill":
             try:
                 d, tests = arm(sha, label)
                 st[tid] = {"stage": "armed", "tests": tests}
                 save_state(st)
             except Exception as e:
-                print(f"  ⛔ {label} 装弹失败：{e}")
-                st[tid] = {"stage": "arm-fail", "error": str(e)}
+                msg = str(e)
+                permanent = ("任务无效" in msg) or ("不含测试" in msg)
+                st[tid] = {"stage": "arm-fail-permanent" if permanent else "arm-fail",
+                           "error": msg}
                 save_state(st)
+                print(f"  ⛔ {label} 装弹失败：{msg}" + ("（永久，不再重试）" if permanent else ""))
                 continue
         elif not (isinstance(st.get(tid), dict) and st[tid].get("stage") == "armed"):
             print(f"  ⏭️ {label} 未装弹，跳过杀")
