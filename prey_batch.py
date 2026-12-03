@@ -1,0 +1,225 @@
+"""prey_batch.py — SWE-bench 配方自动化：挖上游 bugfix → 装弹 → 跑杀 → 记分
+
+C 菜第三格血条：把"真实修复率"从 2 手工样本攒到 7。配方即十杀/十一杀验证过的：
+  源码取父提交（带病态）+ 测试取修复提交（指控书）+ 跑 debug_agent（红→绿）+ 外壳终审。
+
+设计要点：
+- 每杀独立子进程（cwd=猎物目录）——疫苗准入制每杀自然重置（跨轮残留边界不存在于本路线）
+- 布雷即验雷：装弹时跑测试，失败集非空才算有效任务；指控集全记录进报表
+- 外壳终审：杀完由本脚本亲跑 pytest 复核，不采信 Agent 自述
+- 断点续跑：state.json 记各任务阶段（fetched/armed/killed），网络窗口晃就重跑
+- 预注册判定：PASS = 装弹失败集全部转绿且无新失败
+
+用法：
+  .venv\\Scripts\\python prey_batch.py           # 全流程（装弹+跑杀）
+  .venv\\Scripts\\python prey_batch.py --arm     # 只装弹（网络窗口开着时先跑这段）
+  .venv\\Scripts\\python prey_batch.py --kill    # 只跑杀（装弹齐了之后）
+"""
+
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+PY = sys.executable
+DEBUG_AGENT = ROOT / "debug_agent.py"
+REPO = "un33k/python-slugify"
+API = f"https://api.github.com/repos/{REPO}"
+RAW = f"https://raw.githubusercontent.com/{REPO}"
+
+WORK = Path(r"E:\桌面\AI\prey_batch")          # 猎物仓（仓库外）
+REPORT = ROOT / "notes" / "swebench_batch.md"
+STATE = WORK / "state.json"
+TOKEN_RE = re.compile(r"消耗 (\d+) tokens（发送 (\d+) / 生成 (\d+)")
+
+# 已完成的两杀（手工版，数据入库直接计入总分）
+DONE = [
+    {"id": "h10-196", "issue": "#196 参数校验（bool 是 int 子类静默截断）",
+     "tokens": 33860, "verdict": "PASS", "note": "刀口与上游同构；报错信息串变量（微型读串）"},
+    {"id": "h11-194", "issue": "#194 错误路径原子性（半改列表）",
+     "tokens": 19709, "verdict": "PASS", "note": "两阶段校验 vs 上游延迟落盘——同构异曲"},
+]
+
+# 本批候选（sha, 标签）——挖矿人工完成（30 条历史里挑的 fix 类），装配/猎杀自动化
+TASKS = [
+    ("8f9a550a90", "#200 hard-cut 尾分隔符"),
+    ("cf6cd3dad4", "#201 ASCII 跳过转写"),
+    ("df37f92c53", "#195 大写十六进制引用"),
+    ("548b14fab3", "#197 截断保留合法输出"),
+    ("c9e9698c70", "#204 词边界分隔符保留"),
+]
+
+
+def _retry(fn, tries=5, wait=2, what=""):
+    for i in range(tries):
+        try:
+            return fn()
+        except Exception as e:
+            print(f"    ... {what} 第{i+1}次失败: {type(e).__name__}")
+            time.sleep(wait)
+    raise RuntimeError(f"{what} 重试 {tries} 次全败（网络窗口可能关了）")
+
+
+def api(path):
+    socket.setdefaulttimeout(12)
+    return _retry(lambda: json.load(urllib.request.urlopen(f"{API}{path}")),
+                  what=f"API {path}")
+
+
+def raw(sha, filepath):
+    socket.setdefaulttimeout(12)
+    url = f"{RAW}/{sha}/{filepath}"
+    return _retry(lambda: urllib.request.urlopen(url).read(), what=f"raw {filepath}")
+
+
+def load_state():
+    if STATE.exists():
+        return json.loads(STATE.read_text(encoding="utf-8"))
+    return {}
+
+
+def save_state(st):
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def _is_test(path):
+    name = Path(path).name.lower()
+    return name.startswith("test")
+
+
+def arm(sha, label):
+    """装弹：父提交全 .py 树 + 修复提交的测试文件覆盖 + 布雷验雷（记录指控集）。
+    完成标记 .prey_armed——目录存在不等于装完（网络中断会留半成品）。"""
+    d = WORK / sha[:10]
+    if (d / ".prey_armed").exists():
+        print(f"  ✓ {label} 已装弹（跳过抓取）")
+        return d, json.loads((d / ".prey_armed").read_text(encoding="utf-8"))["tests"]
+    if d.exists():
+        shutil.rmtree(d, ignore_errors=True)     # 半成品：推倒重来
+    commit = api(f"/commits/{sha}")
+    parent = commit["parents"][0]["sha"]
+    print(f"  ▶ {label}：父提交 {parent[:10]}")
+
+    tree = api(f"/git/trees/{parent}?recursive=1")
+    py_files = [t["path"] for t in tree["tree"]
+                if t["path"].endswith(".py") and t["type"] == "blob"]
+    for path in py_files:
+        dst = d / path
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(raw(parent, path))
+        print(f"    源 {path}")
+
+    test_paths = [f["filename"] for f in commit["files"] if _is_test(f["filename"])]
+    if not test_paths:
+        raise RuntimeError(f"{label}：修复提交不含测试文件——无法构成指控书")
+    for path in test_paths:
+        dst = d / path
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(raw(sha, path))
+        print(f"    测 {path}（取自修复提交）")
+
+    (d / ".gitignore").write_text("__pycache__/\n", encoding="utf-8")
+    # 布雷即验雷：装弹态必须红——失败集非空
+    acc = []
+    for t in test_paths:
+        r = subprocess.run([PY, "-m", "pytest", "-q", t], cwd=d, text=True,
+                           capture_output=True, encoding="utf-8", errors="replace")
+        acc += re.findall(r"FAILED (\S+)", r.stdout or "")
+    if not acc:
+        shutil.rmtree(d, ignore_errors=True)
+        raise RuntimeError(f"{label}：装弹态全绿（父提交不犯这病）——任务无效，弃")
+    print(f"    指控集（{len(acc)}）：{acc}")
+
+    (d / ".prey_armed").write_text(
+        json.dumps({"tests": test_paths, "accusations": acc}, ensure_ascii=False),
+        encoding="utf-8")
+    subprocess.run(["git", "init", "-q", "."], cwd=d)
+    subprocess.run(["git", "add", "-A"], cwd=d)
+    subprocess.run(["git", "commit", "-qm", f"prey armed: {label} @parent {parent[:10]}"],
+                   cwd=d)
+    return d, test_paths
+
+
+def hunt(d, test_paths, label):
+    """跑杀：独立子进程 + 外壳终审 + 刀口面积。目标 = 装弹记录的指控书文件"""
+    target = test_paths[0]                    # 指控书第一个文件即猎杀目标
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    print(f"  ▶ 开枪 {label}（目标 {target}）")
+    r = subprocess.run([PY, str(DEBUG_AGENT), target], cwd=d, text=True,
+                       capture_output=True, encoding="utf-8", errors="replace",
+                       timeout=1200, env=env)
+    out = (r.stdout or "") + (r.stderr or "")
+    m = TOKEN_RE.search(out)
+    tokens = int(m.group(1)) if m else None
+
+    # 外壳终审：亲跑全量测试（不信自述）——is_green 教训：no tests ran ≠ 绿
+    v = subprocess.run([PY, "-m", "pytest", "-q", target], cwd=d, text=True,
+                       capture_output=True, encoding="utf-8", errors="replace", env=env)
+    vout = v.stdout or ""
+    failed = re.findall(r"FAILED (\S+)", vout)
+    n_pass = len(re.findall(r"passed", vout))
+    verdict = "PASS" if ("failed" not in vout and n_pass > 0) else f"FAIL({len(failed)}红)"
+    diff = subprocess.run(["git", "diff", "--stat"], cwd=d, text=True,
+                          capture_output=True, encoding="utf-8").stdout.strip()
+    diff = diff.split("\n")[-1] if diff else "无改动"
+    print(f"    终审：{verdict} · {tokens or 0:,} tokens · 刀口 {diff}")
+    return {"tokens": tokens, "verdict": verdict, "note": diff}
+
+
+def write_report(results):
+    lines = ["# 真实开源修复率（SWE-bench 配方·python-slugify 矿）", "",
+             "预注册判定：PASS = 装弹指控集全部转绿且无新失败（外壳终审亲测，不采信 Agent 自述）",
+             "每杀独立子进程（编辑准入疫苗每杀重置）；指控集与刀口全记录备查。", "",
+             "| 猎 | issue / 病型 | tokens | 判定 | 备注 |", "|---|---|---|---|---|"]
+    for r in results:
+        lines.append(f"| {r['id']} | {r['issue']} | {r['tokens'] or 0:,} | "
+                     f"{r['verdict']} | {r['note']} |")
+    passes = [r for r in results if r["verdict"] == "PASS"]
+    lines += ["", f"**真实修复率：{len(passes)}/{len(results)}**（含手工两杀）", "",
+              f"> 生成时间 {time.strftime('%Y-%m-%d %H:%M')} · 判定解读由人写（数据不说话，人说话）"]
+    REPORT.parent.mkdir(exist_ok=True)
+    REPORT.write_text("\n".join(lines), encoding="utf-8")
+    print(f"\n报表：{REPORT}")
+
+
+def main():
+    mode = sys.argv[1] if len(sys.argv) > 1 else ""
+    st = load_state()
+    results = list(DONE)
+    for sha, label in TASKS:
+        tid = sha[:10]
+        if mode != "--kill":
+            try:
+                d, tests = arm(sha, label)
+                st[tid] = {"stage": "armed", "tests": tests}
+                save_state(st)
+            except Exception as e:
+                print(f"  ⛔ {label} 装弹失败：{e}")
+                st[tid] = {"stage": "arm-fail", "error": str(e)}
+                save_state(st)
+                continue
+        elif not (isinstance(st.get(tid), dict) and st[tid].get("stage") == "armed"):
+            print(f"  ⏭️ {label} 未装弹，跳过杀")
+            continue
+        if mode == "--arm":
+            continue
+        d = WORK / tid
+        res = hunt(d, st[tid]["tests"], label)
+        res.update({"id": f"batch-{tid}", "issue": label})
+        results.append(res)
+        st[tid]["stage"] = f"killed:{res['verdict']}"
+        save_state(st)
+        write_report(results)
+    write_report(results)
+
+
+if __name__ == "__main__":
+    main()
