@@ -118,8 +118,23 @@ def save_state(st):
 
 
 def _is_test(path):
-    name = Path(path).name.lower()
-    return name.startswith("test")
+    p = Path(path)
+    return p.suffix == ".py" and p.name.lower().startswith("test")
+
+
+def _strip_addopts(d):
+    """环境修平：剥离 ini 注入的 pytest 启动参数（--cov 等插件本机没有）。
+    猎场里病必须是测试失败的唯一原因——环境缺陷会引 Agent 修环境不修 bug。"""
+    for cfg in ("pyproject.toml", "pytest.ini", "setup.cfg", "tox.ini"):
+        f = d / cfg
+        if not f.exists():
+            continue
+        text = f.read_text(encoding="utf-8", errors="replace")
+        cleaned = "\n".join(ln for ln in text.splitlines()
+                            if not re.match(r"\s*addopts\s*=", ln))
+        if cleaned != text:
+            f.write_text(cleaned + "\n", encoding="utf-8")
+            print(f"    修平 {cfg}（剥离 addopts）")
 
 
 def arm(repo, sha, label):
@@ -147,6 +162,7 @@ def arm(repo, sha, label):
         dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_bytes(raw(repo, parent, path))
         print(f"    源 {path}")
+    _strip_addopts(d)
 
     test_paths = [f["filename"] for f in commit["files"] if _is_test(f["filename"])]
     if not test_paths:
@@ -162,9 +178,16 @@ def arm(repo, sha, label):
     # 禁止开炮（首版教训：环境红混进指控集 → Agent 无病可修，4 发空包弹）
     acc = []
     for t in test_paths:
-        r = subprocess.run([PY, "-m", "pytest", "-q", t], cwd=d, text=True,
+        r = subprocess.run([PY, "-m", "pytest", "-q", "-o", "addopts=", t], cwd=d, text=True,
                            capture_output=True, encoding="utf-8", errors="replace")
         out = r.stdout or ""
+        tail = (out.strip().split("\n") or [""])[-1][:160]      # 摘要尾巴进错误——证据不许销毁
+        # 引擎分诊（事故三）：pytest 没跑起来≠绿——ini 的 addopts 可要求本机
+        # 没装的插件，引擎报 unrecognized arguments 退出，零 FAILED 行
+        # 曾被误判"父提交不犯这病"，六脉全冤判。no tests ran 同罪。
+        if "unrecognized arguments" in out or "ERROR: usage" in out or "no tests ran" in out:
+            shutil.rmtree(d, ignore_errors=True)
+            raise RuntimeError(f"{label}：测试引擎没启动（{tail}）——环境红，禁止开炮")
         for env_sig in ("FileNotFoundError", "ModuleNotFoundError", "ImportError"):
             if env_sig in out:
                 shutil.rmtree(d, ignore_errors=True)
@@ -174,7 +197,7 @@ def arm(repo, sha, label):
         acc += re.findall(r"FAILED (\S+)", out)
     if not acc:
         shutil.rmtree(d, ignore_errors=True)
-        raise RuntimeError(f"{label}：装弹态全绿（父提交不犯这病）——任务无效，弃")
+        raise RuntimeError(f"{label}：装弹态全绿（{tail}）——任务无效，弃")
     print(f"    指控集（{len(acc)}）：{acc}")
 
     (d / ".prey_armed").write_text(
@@ -200,7 +223,8 @@ def hunt(d, test_paths, label):
     tokens = int(m.group(1)) if m else None
 
     # 外壳终审：亲跑全量测试（不信自述）——is_green 教训：no tests ran ≠ 绿
-    v = subprocess.run([PY, "-m", "pytest", "-q", target], cwd=d, text=True,
+    # -o addopts= 同装弹（事故三：引擎启动失败会让终审判卷变瞎）
+    v = subprocess.run([PY, "-m", "pytest", "-q", "-o", "addopts=", target], cwd=d, text=True,
                        capture_output=True, encoding="utf-8", errors="replace", env=env)
     vout = v.stdout or ""
     failed = re.findall(r"FAILED (\S+)", vout)
@@ -222,6 +246,9 @@ def write_report(results):
              "> 修复：全树抓取 + 装弹环境自检（FileNotFoundError/ModuleNotFoundError = 禁止开炮）。",
              "> 事故二：#208/#203 六天\"网络轮盘\"实为 HTTP 422——上游 force-push 改写历史，SHA 已死。",
              "> 错误分类漏了 404/422（永久失败）被当网络抖动重试。修复后矿脉已铲的判定秒出。",
+             "> 事故三：parse 矿六脉首装全判\"父提交不犯这病\"——实为 pytest 压根没跑起来",
+             "> （pyproject 注入 --cov 需本机没装的插件，零 FAILED 行被当\"全绿\"）。冤案平反：",
+             "> 修法=装弹环境修平（剥离 addopts）+ 引擎分诊（unrecognized arguments/no tests ran≠绿）+ 摘要尾巴入错误。",
              "> python-slugify 矿定格 3/3（两主脉被上游铲除，样本量封顶）——",
              "> 换矿第二脉 r1chardj0n3s/parse（零依赖纯 Python + 经典线性史，六脉同配方）。",
              "",
