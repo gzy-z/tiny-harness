@@ -285,10 +285,12 @@ def main():
 
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
     first_report = ""                    # 原始指控书——归档进病历库的"症状"（Day24 接飞轮）
+    answer = ""
     for i in range(MAX_DEBUG_ROUNDS):
         report = run_pytest(target)
         if is_green(report):
             print(f"✅ 测试全绿，无需调试（第 {i} 轮检查）。")
+            _archive_kill(target, first_report, answer)   # 早退路径也接飞轮（十三杀实弹暴露的盲区）
             return
         if not first_report:
             first_report = report

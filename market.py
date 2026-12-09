@@ -14,7 +14,7 @@ def fetch_price(symbol):
     try:
         return PRICES[symbol]
     except KeyError:
-        raise ConnectionError("行情服务器超时（上游 404：产品不存在）")
+        raise KeyError(f"产品不存在：{symbol}")
 
 
 def total(symbols):
