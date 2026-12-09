@@ -73,6 +73,10 @@ def _retry(fn, tries=5, wait=2, what=""):
                 tip = ("已带 token 仍 403——查令牌权限/有效期" if _GH_TOKEN else
                        "未认证 60 发/小时，且共享 IP 被陌生人烧光——建 GITHUB_TOKEN 贴 .env（见 .env.example）")
                 raise RuntimeError(f"GitHub API 限流（403）：{tip}——等窗口重置再跑，已抓的自动跳过") from e
+            if e.code in (404, 422):
+                # 资源不存在=永久失败（SHA 被上游 force-push 改写/仓库删除）——
+                # 六天误诊教训：422 被当网络抖动重试，追了六天"幽灵窗口"
+                raise RuntimeError(f"资源不存在（HTTP {e.code}）——上游可能改写了历史，任务作废换 SHA") from e
         except Exception as e:
             print(f"    ... {what} 第{i+1}次失败: {type(e).__name__}")
             time.sleep(wait)
@@ -208,6 +212,9 @@ def write_report(results):
              "> 事故记录：首版装配只抓 .py，test_readme_examples 依赖的 README.md 缺失——",
              "> 环境红混进指控集，4 发空包弹（~17 万 tokens 打空，判无效不计分）。",
              "> 修复：全树抓取 + 装弹环境自检（FileNotFoundError/ModuleNotFoundError = 禁止开炮）。",
+             "> 事故二：#208/#203 六天\"网络轮盘\"实为 HTTP 422——上游 force-push 改写历史，SHA 已死。",
+             "> 错误分类漏了 404/422（永久失败）被当网络抖动重试。修复后矿脉已铲的判定秒出。",
+             "> 终局：python-slugify 矿定格 3/3（两主脉被上游铲除，样本量封顶）。",
              "",
              "| 猎 | issue / 病型 | tokens | 判定 | 备注 |", "|---|---|---|---|---|"]
     for r in results:
