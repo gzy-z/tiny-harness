@@ -27,12 +27,17 @@ import time
 import urllib.request
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 ROOT = Path(__file__).resolve().parent
 PY = sys.executable
 DEBUG_AGENT = ROOT / "debug_agent.py"
 REPO = "un33k/python-slugify"
 API = f"https://api.github.com/repos/{REPO}"
 RAW = f"https://raw.githubusercontent.com/{REPO}"
+
+load_dotenv(ROOT / ".env")                       # GITHUB_TOKEN 从 .env 读（永不进仓库）
+_GH_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
 
 WORK = Path(r"E:\桌面\AI\prey_batch")          # 猎物仓（仓库外）
 REPORT = ROOT / "notes" / "swebench_batch.md"
@@ -65,9 +70,9 @@ def _retry(fn, tries=5, wait=2, what=""):
             return fn()
         except urllib.error.HTTPError as e:
             if e.code == 403:
-                raise RuntimeError(              # 限流：重试纯烧配额，立刻弃疗
-                    "GitHub API 限流（403，未认证 60 发/小时）——等窗口重置再跑同一条命令，"
-                    "已抓的自动跳过") from e
+                tip = ("已带 token 仍 403——查令牌权限/有效期" if _GH_TOKEN else
+                       "未认证 60 发/小时，且共享 IP 被陌生人烧光——建 GITHUB_TOKEN 贴 .env（见 .env.example）")
+                raise RuntimeError(f"GitHub API 限流（403）：{tip}——等窗口重置再跑，已抓的自动跳过") from e
         except Exception as e:
             print(f"    ... {what} 第{i+1}次失败: {type(e).__name__}")
             time.sleep(wait)
@@ -76,7 +81,10 @@ def _retry(fn, tries=5, wait=2, what=""):
 
 def api(path):
     socket.setdefaulttimeout(12)
-    return _retry(lambda: json.load(urllib.request.urlopen(f"{API}{path}")),
+    req = urllib.request.Request(f"{API}{path}")
+    if _GH_TOKEN:                                # token=5000 发/小时且按令牌计——共享 IP 陌生人烧不到你
+        req.add_header("Authorization", f"Bearer {_GH_TOKEN}")
+    return _retry(lambda: json.load(urllib.request.urlopen(req)),
                   what=f"API {path}")
 
 

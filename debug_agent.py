@@ -98,7 +98,7 @@ def symptom_mode(symptom):
 ERROR_PAT = re.compile(r"Traceback|Error|Exception|CRITICAL|FATAL")
 WATCH_OK_LINES = 20      # 连续 N 行正常输出 = 监督通过（长跑程序没有"跑完"的概念）
 MAX_FIXES = 3            # 队医自己的圈数阀：修不好就放手报警
-CASEBOOK = Path("notes/bugcases")
+CASEBOOK = Path(__file__).resolve().parent / "notes" / "bugcases"   # 绝对锚定：外来猎物 cwd 下不迷路
 
 WATCH_PROMPT = (
     "你是值班工程师。你监督的程序运行中崩溃了，报错栈已附上。"
@@ -284,11 +284,14 @@ def main():
         return
 
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    first_report = ""                    # 原始指控书——归档进病历库的"症状"（Day24 接飞轮）
     for i in range(MAX_DEBUG_ROUNDS):
         report = run_pytest(target)
         if is_green(report):
             print(f"✅ 测试全绿，无需调试（第 {i} 轮检查）。")
             return
+        if not first_report:
+            first_report = report
         print(f"\n———— 调试第 {i + 1} 轮：失败报告喂给 Agent ————")
         print(report[-400:])
         messages.append({"role": "user", "content":
@@ -301,9 +304,28 @@ def main():
     if is_green(final):
         print("\n🎉 修好了：测试全绿。手术刀口（git diff）：")
         subprocess.run(["git", "diff"])
+        _archive_kill(target, first_report, answer)   # 战果归档：红测试模式接飞轮
     else:
         print("\n😢 3 轮未修复。git diff 看它动过哪里，git checkout -- . 可一键回滚。")
         print(final[-400:])
+
+
+def _archive_kill(target, first_report, answer):
+    """战果归档（Day24：红测试模式接飞轮——十/十一/十二杀这类外来战果进病历库）。
+    症状 = 指控书的 FAILED 行 + 提炼的异常名；涉及文件 = git diff 实际动过的源码。"""
+    if not first_report or not answer:
+        return
+    lines = first_report.split("\n")
+    fail_lines = [l.strip() for l in lines if l.strip().startswith("FAILED")][:5]
+    m = re.search(r"(\w+(?:Error|Exception|Interrupt))", first_report)
+    exc_name = m.group(1) if m else "TestFailure"
+    symptom = "\n".join(fail_lines + [f"{exc_name}: 指控书见 FAILED 行"]) or first_report[-300:]
+    modified = subprocess.run(["git", "diff", "--name-only"],
+                              capture_output=True, text=True).stdout.split()
+    sources = [f for f in modified
+               if not Path(f).name.lower().startswith("test")] or [target]
+    card, status = save_casecard("、".join(sources), symptom, answer)
+    print(f"📋 战果归档（红测试模式接飞轮）：{card}（{status}）")
 
 
 if __name__ == "__main__":

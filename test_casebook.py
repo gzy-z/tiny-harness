@@ -92,3 +92,10 @@ def test_loader_boundary_score_two_injects(tmp_path, monkeypatch):
     debug_agent.save_casecard("worker.py", _crash("批次 9 配置缺失"), "处方：边界卡")
     rx = debug_agent.load_casebook("Traceback...\nValueError: 批次 9 上游超时")
     assert rx == "边界卡"      # 撞到"批次"+"9"两个词 = 2 ≥ 阈值
+
+
+def test_casebook_anchored_absolute():
+    """病历库绝对锚定：外来猎物 cwd（prey 目录）下运行也不迷路（Day24 接飞轮）"""
+    import debug_agent
+    assert debug_agent.CASEBOOK.is_absolute()
+    assert debug_agent.CASEBOOK.parts[-2:] == ("notes", "bugcases")
