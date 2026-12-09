@@ -259,10 +259,13 @@ def watch_mode(target, on_event=None):
 
 
 def run_pytest(target):
-    """外壳自己的裁决跑（和 run_tests 同源，不经过模型）"""
+    """外壳自己的裁决跑（和 run_tests 同源，不经过模型）。
+    stderr 必须并入——pytest 的 usage error 全走 stderr（事故四：#223 哑火，
+    .pytest.ini 的 --cov 注入让引擎启动失败，错误全在 stderr 而 stdout 为空，
+    空报告被 is_green 判绿 → 第 0 轮"全绿"早退，0 tokens 无改动）"""
     r = subprocess.run([sys.executable, "-m", "pytest", "-q"] + ([target] if target else []),
                        capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=600)
-    return r.stdout
+    return (r.stdout or "") + (r.stderr or "")
 
 
 def is_green(report):

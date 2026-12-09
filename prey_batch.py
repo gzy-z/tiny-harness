@@ -125,7 +125,7 @@ def _is_test(path):
 def _strip_addopts(d):
     """环境修平：剥离 ini 注入的 pytest 启动参数（--cov 等插件本机没有）。
     猎场里病必须是测试失败的唯一原因——环境缺陷会引 Agent 修环境不修 bug。"""
-    for cfg in ("pyproject.toml", "pytest.ini", "setup.cfg", "tox.ini"):
+    for cfg in ("pyproject.toml", "pytest.ini", ".pytest.ini", "setup.cfg", "tox.ini"):
         f = d / cfg
         if not f.exists():
             continue
