@@ -1,7 +1,8 @@
 """prey_batch.py — SWE-bench 配方自动化：挖上游 bugfix → 装弹 → 跑杀 → 记分
 
-C 菜第三格血条：把"真实修复率"从 2 手工样本攒到 7。配方即十杀/十一杀验证过的：
+C 菜第三格血条：把"真实修复率"从单矿 3 样本攒到双矿 9。配方即十杀/十一杀验证过的：
   源码取父提交（带病态）+ 测试取修复提交（指控书）+ 跑 debug_agent（红→绿）+ 外壳终审。
+  第二矿脉 r1chardj0n3s/parse：任务级 repo 字段（三元组），多矿共一架矿机。
 
 设计要点：
 - 每杀独立子进程（cwd=猎物目录）——疫苗准入制每杀自然重置（跨轮残留边界不存在于本路线）
@@ -9,6 +10,7 @@ C 菜第三格血条：把"真实修复率"从 2 手工样本攒到 7。配方�
 - 外壳终审：杀完由本脚本亲跑 pytest 复核，不采信 Agent 自述
 - 断点续跑：state.json 记各任务阶段（fetched/armed/killed），网络窗口晃就重跑
 - 预注册判定：PASS = 装弹失败集全部转绿且无新失败
+- 封盘矿的战果固化进 DONE（TASKS 只放活矿——防全流程模式重复猎杀已痊愈猎物）
 
 用法：
   .venv\\Scripts\\python prey_batch.py           # 全流程（装弹+跑杀）
@@ -32,9 +34,6 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent
 PY = sys.executable
 DEBUG_AGENT = ROOT / "debug_agent.py"
-REPO = "un33k/python-slugify"
-API = f"https://api.github.com/repos/{REPO}"
-RAW = f"https://raw.githubusercontent.com/{REPO}"
 
 load_dotenv(ROOT / ".env")                       # GITHUB_TOKEN 从 .env 读（永不进仓库）
 _GH_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
@@ -44,23 +43,26 @@ REPORT = ROOT / "notes" / "swebench_batch.md"
 STATE = WORK / "state.json"
 TOKEN_RE = re.compile(r"消耗 (\d+) tokens（发送 (\d+) / 生成 (\d+)")
 
-# 已完成的两杀（手工版，数据入库直接计入总分）
+# python-slugify 矿战果（手工两杀 + 批量一杀）——矿脉已封盘，固化入账防重复猎杀
 DONE = [
     {"id": "h10-196", "issue": "#196 参数校验（bool 是 int 子类静默截断）",
      "tokens": 33860, "verdict": "PASS", "note": "刀口与上游同构；报错信息串变量（微型读串）"},
     {"id": "h11-194", "issue": "#194 错误路径原子性（半改列表）",
      "tokens": 19709, "verdict": "PASS", "note": "两阶段校验 vs 上游延迟落盘——同构异曲"},
+    {"id": "batch-243354893e", "issue": "#149 特殊字符大写处理",
+     "tokens": 26864, "verdict": "PASS", "note": "刀口与人类一字不差（同一行同一刀）"},
 ]
 
-# 本批候选（sha, 标签）——挖矿人工完成，装配/猎杀自动化。
-# 矿脉教训：DOJO 时代的 5 条脉全废（父提交已含修复，装弹自检判无效）——
-# 换 2024 经典线性史 + 第 1 页未试的主脉修复，判定权全交装弹自检
+# 本批候选（repo, sha, 标签）——挖矿人工完成，装配/猎杀自动化。
+# 第二矿脉 r1chardj0n3s/parse：零依赖纯 Python + 2023-11 起 pytest 化 + 经典线性史
+# （PR merge 与修复提交分离），六条脉全部"源码+测试"双文件结构（SWE-bench 配方合格）
 TASKS = [
-    ("35aca636b3", "#208 trailing 分隔符（main 脉）"),
-    ("6aa0b0f4f4", "#203 替换逻辑简化加固"),
-    ("243354893e", "#149 特殊字符大写处理"),
-    ("e52c35e348", "#143 重音文本二次规范化"),
-    ("22d7e84b95", "#126 转写后端优先级"),
+    ("r1chardj0n3s/parse", "b0c9f0e2f5", "#227 零精度浮点解析（'1.' 被当 int）"),
+    ("r1chardj0n3s/parse", "ba6803d571", "#223 时间戳微秒精度丢失"),
+    ("r1chardj0n3s/parse", "4e2b93a87f", "#257 纯时间结果丢时区偏移"),
+    ("r1chardj0n3s/parse", "bcf2f66197", "大小写不敏感下 am/pm 与 Zulu 转换"),
+    ("r1chardj0n3s/parse", "0f6e9e5fd0", "#267 大小写不敏感月份名归一化"),
+    ("r1chardj0n3s/parse", "bc1999b1eb", "#275 时区感知结果可 pickle"),
 ]
 
 
@@ -89,18 +91,18 @@ def _retry(fn, tries=5, wait=2, what=""):
     raise RuntimeError(f"{what} 重试 {tries} 次全败（网络窗口可能关了）")
 
 
-def api(path):
+def api(repo, path):
     socket.setdefaulttimeout(12)
-    req = urllib.request.Request(f"{API}{path}")
+    req = urllib.request.Request(f"https://api.github.com/repos/{repo}{path}")
     if _GH_TOKEN:                                # token=5000 发/小时且按令牌计——共享 IP 陌生人烧不到你
         req.add_header("Authorization", f"Bearer {_GH_TOKEN}")
     return _retry(lambda: json.load(urllib.request.urlopen(req)),
-                  what=f"API {path}")
+                  what=f"API {repo}{path}")
 
 
-def raw(sha, filepath):
+def raw(repo, sha, filepath):
     socket.setdefaulttimeout(12)
-    url = f"{RAW}/{sha}/{filepath}"
+    url = f"https://raw.githubusercontent.com/{repo}/{sha}/{filepath}"
     return _retry(lambda: urllib.request.urlopen(url).read(), what=f"raw {filepath}")
 
 
@@ -120,8 +122,8 @@ def _is_test(path):
     return name.startswith("test")
 
 
-def arm(sha, label):
-    """装弹：父提交全 .py 树 + 修复提交的测试文件覆盖 + 布雷验雷（记录指控集）。
+def arm(repo, sha, label):
+    """装弹：父提交全树 + 修复提交的测试文件覆盖 + 布雷验雷（记录指控集）。
     完成标记 .prey_armed——目录存在不等于装完（网络中断会留半成品）。"""
     d = WORK / sha[:10]
     if (d / ".prey_armed").exists():
@@ -129,11 +131,11 @@ def arm(sha, label):
         return d, json.loads((d / ".prey_armed").read_text(encoding="utf-8"))["tests"]
     if d.exists():
         shutil.rmtree(d, ignore_errors=True)     # 半成品：推倒重来
-    commit = api(f"/commits/{sha}")
+    commit = api(repo, f"/commits/{sha}")
     parent = commit["parents"][0]["sha"]
     print(f"  ▶ {label}：父提交 {parent[:10]}")
 
-    tree = api(f"/git/trees/{parent}?recursive=1")
+    tree = api(repo, f"/git/trees/{parent}?recursive=1")
     # 全树抓取（含 README/pyproject 等非 .py）——首版只抓 .py 的代价：4 发空包弹
     # （test_readme_examples 读 README 验证行为，文件缺失=环境性红，非病因）
     SKIP_EXT = {".png", ".jpg", ".ico", ".gif", ".pdf", ".svg"}
@@ -143,7 +145,7 @@ def arm(sha, label):
     for path in py_files:
         dst = d / path
         dst.parent.mkdir(parents=True, exist_ok=True)
-        dst.write_bytes(raw(parent, path))
+        dst.write_bytes(raw(repo, parent, path))
         print(f"    源 {path}")
 
     test_paths = [f["filename"] for f in commit["files"] if _is_test(f["filename"])]
@@ -152,7 +154,7 @@ def arm(sha, label):
     for path in test_paths:
         dst = d / path
         dst.parent.mkdir(parents=True, exist_ok=True)
-        dst.write_bytes(raw(sha, path))
+        dst.write_bytes(raw(repo, sha, path))
         print(f"    测 {path}（取自修复提交）")
 
     (d / ".gitignore").write_text("__pycache__/\n", encoding="utf-8")
@@ -212,7 +214,7 @@ def hunt(d, test_paths, label):
 
 
 def write_report(results):
-    lines = ["# 真实开源修复率（SWE-bench 配方·python-slugify 矿）", "",
+    lines = ["# 真实开源修复率（SWE-bench 配方·双矿：python-slugify + parse）", "",
              "预注册判定：PASS = 装弹指控集全部转绿且无新失败（外壳终审亲测，不采信 Agent 自述）",
              "每杀独立子进程（编辑准入疫苗每杀重置）；指控集与刀口全记录备查。", "",
              "> 事故记录：首版装配只抓 .py，test_readme_examples 依赖的 README.md 缺失——",
@@ -220,7 +222,8 @@ def write_report(results):
              "> 修复：全树抓取 + 装弹环境自检（FileNotFoundError/ModuleNotFoundError = 禁止开炮）。",
              "> 事故二：#208/#203 六天\"网络轮盘\"实为 HTTP 422——上游 force-push 改写历史，SHA 已死。",
              "> 错误分类漏了 404/422（永久失败）被当网络抖动重试。修复后矿脉已铲的判定秒出。",
-             "> 终局：python-slugify 矿定格 3/3（两主脉被上游铲除，样本量封顶）。",
+             "> python-slugify 矿定格 3/3（两主脉被上游铲除，样本量封顶）——",
+             "> 换矿第二脉 r1chardj0n3s/parse（零依赖纯 Python + 经典线性史，六脉同配方）。",
              "",
              "| 猎 | issue / 病型 | tokens | 判定 | 备注 |", "|---|---|---|---|---|"]
     for r in results:
@@ -237,7 +240,7 @@ def write_report(results):
 def _results_from_state(st):
     """报表从历史状态重建——arm 重跑不许让战果失忆（已杀记录永久计入）"""
     results = list(DONE)
-    for sha, label in TASKS:
+    for _repo, sha, label in TASKS:
         e = st.get(sha[:10])
         if isinstance(e, dict) and e.get("stage", "").startswith("killed:"):
             results.append({"id": f"batch-{sha[:10]}", "issue": label,
@@ -250,7 +253,7 @@ def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
     st = load_state()
     results = _results_from_state(st)
-    for sha, label in TASKS:
+    for repo, sha, label in TASKS:
         tid = sha[:10]
         # 永久无效（父提交无病/修复无测试）：判定是确定性的，重试纯属浪费抓取
         if isinstance(st.get(tid), dict) and st[tid].get("stage") == "arm-fail-permanent":
@@ -258,7 +261,7 @@ def main():
             continue
         if mode != "--kill":
             try:
-                d, tests = arm(sha, label)
+                d, tests = arm(repo, sha, label)
                 if not (isinstance(st.get(tid), dict)
                         and st[tid].get("stage", "").startswith("killed:")):
                     st[tid] = {"stage": "armed", "tests": tests}   # 已杀状态不许覆写
