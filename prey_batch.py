@@ -77,6 +77,12 @@ def _retry(fn, tries=5, wait=2, what=""):
                 # 资源不存在=永久失败（SHA 被上游 force-push 改写/仓库删除）——
                 # 六天误诊教训：422 被当网络抖动重试，追了六天"幽灵窗口"
                 raise RuntimeError(f"资源不存在（HTTP {e.code}）——上游可能改写了历史，任务作废换 SHA") from e
+            body = ""
+            try:
+                body = e.read().decode()[:120]      # 错误体必须入日志——证据不许销毁
+            except Exception:  # noqa: BLE001
+                pass
+            print(f"    ... {what} HTTP {e.code}: {body}")
         except Exception as e:
             print(f"    ... {what} 第{i+1}次失败: {type(e).__name__}")
             time.sleep(wait)
