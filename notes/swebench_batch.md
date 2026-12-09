@@ -22,7 +22,10 @@
 | batch-b0c9f0e2f5 | #227 零精度浮点解析（'1.' 被当 int） | 53,436 | PASS | 刀口同构：precision==0 时正则换 \d+（if 语句 vs 上游三元） |
 | batch-ba6803d571 | #223 时间戳微秒精度丢失 | 37,536 | PASS | 刀口同构异曲：字符串补零替浮点乘法（[:6]ljust vs ljust[:6]，数学等价） |
 | batch-4e2b93a87f | #257 纯时间结果丢时区偏移 | 41,798 | PASS | 刀口与人类一字不差（dt.time()→dt.timetz()，同一行同一词） |
+| batch-bcf2f66197 | 大小写不敏感下 am/pm 与 Zulu 转换 | 43,633 | PASS | 刀口同构：strip().upper() 归一化 am 与 Zulu（tz and vs is not None and，语义等价） |
+| batch-0f6e9e5fd0 | #267 大小写不敏感月份名归一化 | 23,652 | PASS | 刀口与人类一字不差（MONTHS_MAP[m.capitalize()]，第三例） |
+| batch-bc1999b1eb | #275 时区感知结果可 pickle | 63,293 | PASS | 刀口同构异曲：__getinitargs__ 返回(分钟,name)（缓存分钟 vs timedelta 导出） |
 
-**真实修复率：6/6**（含手工两杀）
+**真实修复率：9/9**（含手工两杀）
 
-> 生成时间 2026-12-10 00:32 · 判定解读由人写（数据不说话，人说话）
+> 生成时间 2026-12-10 01:58 · 判定解读由人写（数据不说话，人说话）
