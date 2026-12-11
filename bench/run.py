@@ -26,6 +26,7 @@ BENCH = ROOT / "bench"
 WORK = BENCH / ".work"
 REPORT = ROOT / "notes" / "bench_static.md"
 PY = sys.executable
+sys.path.insert(0, str(ROOT))    # bench/ 子目录跑——根入 path 才能借 prey_batch（顶层一次，函数重写带不走）
 
 
 def discover():
@@ -68,13 +69,13 @@ def verify_one(tid, manifest):
 
 
 def run_one(tid, manifest):
-    """复验猎杀：复制快照到 .work（原数据零接触）→ git 装弹 → debug_agent → 外壳终审"""
-    sys.path.insert(0, str(ROOT))        # bench/ 子目录跑——根目录入 path 才能借到 prey_batch
-    from prey_batch import hunt          # 组合根复用：同一把猎刀，不重铸
+    """复验猎杀：复制快照到 .work（原数据零接触）→ git 装弹 → debug_agent → 外壳终审。
+    目录带时间戳唯一化——Windows 句柄残留会让 rmtree 静默失败（ignore_errors 吞错），
+    固定目录名下一轮 copytree 直接撞车（首轮回放摔的那一跤）。"""
+    from prey_batch import hunt          # 组合根复用：同一把猎刀，不重铸（path 修正已置模块顶层）
     src = BENCH / "tasks" / tid / "repo"
-    d = WORK / tid
-    if d.exists():
-        shutil.rmtree(d, ignore_errors=True)
+    WORK.mkdir(exist_ok=True)
+    d = WORK / f"{tid}_{time.strftime('%H%M%S')}"     # 每轮唯一目录，残留不再撞车
     shutil.copytree(src, d)
     subprocess.run(["git", "init", "-q", "."], cwd=d)
     subprocess.run(["git", "add", "-A"], cwd=d)
@@ -83,25 +84,41 @@ def run_one(tid, manifest):
     return hunt(d, manifest["tests"], f"{tid} {manifest['issue']}")
 
 
+def _load_runs():
+    p = WORK / "results.json"
+    return json_load(p) if p.exists() else {}
+
+
+def _save_run(tid, issue, res):
+    """复验成绩落盘（每杀一存）——单轮结果不许只活在内存里（断点续跑 + 方差史）"""
+    runs = _load_runs()
+    runs.setdefault(tid, {"issue": issue, "runs": []})["runs"].append(
+        {"tokens": res["tokens"], "verdict": res["verdict"], "note": res["note"],
+         "ts": time.strftime("%m-%d %H:%M")})
+    (WORK / "results.json").write_text(json.dumps(runs, ensure_ascii=False, indent=1),
+                                       encoding="utf-8")
+
+
 def write_report(rows, mode):
     lines = ["# 静态任务集复验（bench/ · 双矿九杀固化）", "",
              "预注册判定：PASS = 任务指控集全部转绿且无新失败（外壳终审亲测，不采信 Agent 自述）",
              "任务集即数据：bench/tasks/*/task.json（含上游 gold_patch 与刀口对比注记）；",
-             "复验在 bench/.work 的快照副本上跑，原数据零接触；复验杀不进病历库（防重复挂号）。", "",
+             "复验在 bench/.work 的快照副本上跑，原数据零接触；复验杀不进病历库（防重复挂号）。",
+             "复验成绩持久化在 bench/.work/results.json（方差史），报表从持久层重建。", "",
              f"## 本轮（{mode} · {time.strftime('%Y-%m-%d %H:%M')}）", ""]
     if mode == "verify":
         lines += ["| 任务 | 集成度 | 说明 |", "|---|---|---|"]
         for tid, status, note in rows:
             lines.append(f"| {tid} | {status} | {note} |")
     else:
-        lines += ["| 任务 | issue | tokens | 判定 | 刀口 |", "|---|---|---|---|---|"]
-        passes = 0
-        for tid, res in rows:
-            if res["verdict"] == "PASS":
-                passes += 1
-            lines.append(f"| {tid} | {res['issue']} | {res['tokens'] or 0:,} | "
-                         f"{res['verdict']} | {res['note']} |")
-        lines += ["", f"**复验修复率：{passes}/{len(rows)}**", ""]
+        lines += ["| 任务 | issue | 复验史（tokens · 判定 · 刀口） |", "|---|---|---|"]
+        passes = total = 0
+        for tid, entry in sorted(rows.items()):
+            hist = "；".join(f"{r['tokens'] or 0:,} · {r['verdict']} · {r['note']}" for r in entry["runs"])
+            passes += sum(1 for r in entry["runs"] if r["verdict"] == "PASS")
+            total += len(entry["runs"])
+            lines.append(f"| {tid} | {entry['issue']} | {hist} |")
+        lines += ["", f"**复验累计：{passes}/{total} 轮**（方差史见每轮判定）", ""]
     lines += ["", f"> 生成时间 {time.strftime('%Y-%m-%d %H:%M')} · 判定解读由人写（数据不说话，人说话）"]
     REPORT.parent.mkdir(exist_ok=True)
     REPORT.write_text("\n".join(lines), encoding="utf-8")
@@ -130,13 +147,11 @@ def main():
     elif mode == "--run":
         # 复验不进病历库：同一 bug 一张卡（bench 是复验台，不是战绩账本）
         os.environ["TINYHARNESS_NO_CASEBOOK"] = "1"
-        rows = []
         for tid, m in tasks:
             res = run_one(tid, m)
-            res["issue"] = m["issue"]
-            rows.append((tid, res))
+            _save_run(tid, m["issue"], res)
             print(f"    终审：{res['verdict']} · {res['tokens'] or 0:,} tokens")
-        write_report(rows, "run")
+        write_report(_load_runs(), "run")
 
     elif mode == "--report":
         print("报表只读模式没实现（报表由 verify/run 自动写）")
