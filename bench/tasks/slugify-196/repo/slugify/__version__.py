@@ -1,0 +1,10 @@
+"""最小重建版——网络窗口关闭没抓到原件，字段名与用法保持兼容。"""
+
+__title__ = "python-slugify"
+__author__ = "un33k"
+__author_email__ = ""
+__description__ = "A Python slugify application that also handles Unicode."
+__url__ = "https://github.com/un33k/python-slugify"
+__license__ = "Unlicense"
+__copyright__ = ""
+__version__ = "9.1.x"

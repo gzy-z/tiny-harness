@@ -1,0 +1,120 @@
+"""build_manifests.py — 静态任务集清单生成（一次性，数据集溯源用）
+
+来源三路拼装：
+  - 装弹态快照：bench/tasks/<id>/repo/（由 git archive 从装弹提交导出）
+  - 指控集：parse 取 .prey_armed 装弹记录；slugify 现场跑 pytest 提取 FAILED 行
+  - gold_patch：上游修复提交的源码 patch（GitHub API 抓取存档 c_*.json）
+
+跑法：.venv\\Scripts\\python bench\\build_manifests.py
+"""
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent      # tiny-harness
+BENCH = ROOT / "bench"
+PREY = Path(r"E:\桌面\AI\prey_batch")             # 矿仓（装弹记录 + API 存档）
+
+# 任务登记：id → 元数据（repo/fix_sha/parent/issue/指控书/note/快照出处）
+TASKS = {
+    "slugify-196": dict(repo="un33k/python-slugify", fix_sha="bc388221e3",
+                        parent_sha="fee5aa338d", issue="#196 参数校验（bool 是 int 子类静默截断）",
+                        tests=["test_prey.py"], api_file="c_bc388221e3.json",
+                        note="刀口与上游同构；报错信息串变量（微型读串）",
+                        exported_from=r"E:\桌面\AI\prey\slugify @ eb384f8"),
+    "slugify-194": dict(repo="un33k/python-slugify", fix_sha="2f23599bfb",
+                        parent_sha="fee5aa338d", issue="#194 错误路径原子性（半改列表）",
+                        tests=["test_add_uppercase_error.py"], api_file="c_2f23599bfb.json",
+                        note="两阶段校验 vs 上游延迟落盘——同构异曲",
+                        exported_from=r"E:\桌面\AI\prey\slugify194 @ 6032c0c"),
+    "slugify-149": dict(repo="un33k/python-slugify", fix_sha="243354893e",
+                        parent_sha="26b81c2e22", issue="#149 特殊字符大写处理",
+                        tests=["test.py"], api_file="c_243354893e.json",
+                        note="刀口与人类一字不差（同一行同一刀）",
+                        exported_from=r"E:\桌面\AI\prey_batch\243354893e @ 0e7ec05"),
+    "parse-227": dict(repo="r1chardj0n3s/parse", fix_sha="b0c9f0e2f5",
+                      parent_sha="71b443f4de", issue="#227 零精度浮点解析（'1.' 被当 int）",
+                      tests=["tests/test_parse.py"], api_file="c_b0c9f0e2f5.json",
+                      note="刀口同构：precision==0 时正则换 \\d+（if 语句 vs 上游三元）",
+                      armed_dir="b0c9f0e2f5"),
+    "parse-223": dict(repo="r1chardj0n3s/parse", fix_sha="ba6803d571",
+                      parent_sha="738447715c", issue="#223 时间戳微秒精度丢失",
+                      tests=["tests/test_bugs.py"], api_file="c_ba6803d571.json",
+                      note="刀口同构异曲：字符串补零替浮点乘法（[:6]ljust vs ljust[:6]）",
+                      armed_dir="ba6803d571"),
+    "parse-257": dict(repo="r1chardj0n3s/parse", fix_sha="4e2b93a87f",
+                      parent_sha="529dc2e01a", issue="#257 纯时间结果丢时区偏移",
+                      tests=["tests/test_parse.py"], api_file="c_4e2b93a87f.json",
+                      note="刀口与人类一字不差（dt.time()→dt.timetz()）",
+                      armed_dir="4e2b93a87f"),
+    "parse-ampm": dict(repo="r1chardj0n3s/parse", fix_sha="bcf2f66197",
+                       parent_sha="0d2d28fbcc", issue="大小写不敏感下 am/pm 与 Zulu 转换",
+                       tests=["tests/test_parse.py"], api_file="c_bcf2f66197.json",
+                       note="刀口同构：strip().upper() 归一化（tz and vs is not None and）",
+                       armed_dir="bcf2f66197"),
+    "parse-267": dict(repo="r1chardj0n3s/parse", fix_sha="0f6e9e5fd0",
+                      parent_sha="74d40e31f0", issue="#267 大小写不敏感月份名归一化",
+                      tests=["tests/test_bugs.py"], api_file="c_0f6e9e5fd0.json",
+                      note="刀口与人类一字不差（MONTHS_MAP[m.capitalize()]，第三例）",
+                       armed_dir="0f6e9e5fd0"),
+    "parse-275": dict(repo="r1chardj0n3s/parse", fix_sha="bc1999b1eb",
+                      parent_sha="7f07b64089", issue="#275 时区感知结果可 pickle",
+                      tests=["tests/test_bugs.py"], api_file="c_bc1999b1eb.json",
+                      note="刀口同构异曲：__getinitargs__ 返回(分钟,name)",
+                      armed_dir="bc1999b1eb"),
+}
+
+
+def gold_patch(api_file):
+    """上游修复的源码 patch（剔除测试文件——刀口对比只看源码刀）"""
+    d = json.loads((PREY / api_file).read_text(encoding="utf-8"))
+    parts = []
+    for f in d["files"]:
+        fn = f["filename"]
+        if fn.endswith(".py") and "test" not in Path(fn).name.lower() \
+                and "pycache" not in fn and f.get("patch"):
+            parts.append(f["patch"])
+    return "\n".join(parts)
+
+
+def derive_accusations(repo_dir, test_file):
+    """现场跑指控书提取 FAILED 行（slugify 没存装弹记录，快照现场重新验雷）"""
+    env = {**__import__("os").environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-o", "addopts=",
+                        "-p", "no:cacheprovider", test_file],
+                       cwd=repo_dir, text=True, capture_output=True, env=env)
+    return re.findall(r"FAILED (\S+)", r.stdout or "")
+
+
+def main():
+    for tid, meta in TASKS.items():
+        repo_dir = BENCH / "tasks" / tid / "repo"
+        if meta.get("armed_dir"):                 # parse：指控集取装弹记录
+            acc = json.loads((PREY / meta["armed_dir"] / ".prey_armed")
+                             .read_text(encoding="utf-8"))["accusations"]
+        else:                                     # slugify：快照现场验雷
+            acc = derive_accusations(repo_dir, meta["tests"][0])
+        if not acc:
+            print(f"⛔ {tid} 指控集为空——快照不红，数据集坏！")
+            sys.exit(1)
+        manifest = {
+            "id": tid, "repo": meta["repo"], "fix_sha": meta["fix_sha"],
+            "parent_sha": meta["parent_sha"], "issue": meta["issue"],
+            "tests": meta["tests"], "accusations": acc,
+            "gold_patch": gold_patch(meta["api_file"]),
+            "knife_note": meta["note"],
+            "exported_from": meta.get("exported_from",
+                                      rf"E:\桌面\AI\prey_batch\{meta.get('armed_dir')} @ HEAD"),
+            "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿 9/9 之后）",
+        }
+        (BENCH / "tasks" / tid / "task.json").write_text(
+            json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"✓ {tid}：指控 {len(acc)} 条 · gold {len(manifest['gold_patch'])} 字符")
+    print("\n九清单落地。")
+
+
+if __name__ == "__main__":
+    main()

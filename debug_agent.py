@@ -320,6 +320,8 @@ def main():
 def _archive_kill(target, first_report, answer):
     """战果归档（Day24：红测试模式接飞轮——十/十一/十二杀这类外来战果进病历库）。
     症状 = 指控书的 FAILED 行 + 提炼的异常名；涉及文件 = git diff 实际动过的源码。"""
+    if os.environ.get("TINYHARNESS_NO_CASEBOOK"):
+        return          # bench 复验台设此门：同一 bug 只挂一张卡（病历库是复诊库，不是战绩账本）
     if not first_report or not answer:
         return
     lines = first_report.split("\n")
