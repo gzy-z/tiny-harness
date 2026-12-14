@@ -73,6 +73,17 @@ def verify_one(tid, manifest):
     return "DRIFT", f"多出 {len(cur_failed - expect)} 条新红（快照漂移）"
 
 
+def _gold_lines(manifest):
+    """金刀行数（上游 patch 的 +/- 行数和）——任务级刀口预算的标定基准"""
+    patch = manifest.get("gold_patch") or ""
+    n = 0
+    for line in patch.splitlines():
+        if (line.startswith("+") and not line.startswith("+++")) or \
+           (line.startswith("-") and not line.startswith("---")):
+            n += 1
+    return n
+
+
 def _collateral_verdict(hunt_verdict, full_failed, baseline_full):
     """全量终审（第二道护栏的判定层）：指控转绿还不够——猎场全量测试的
     红集不许超出装弹基线。宽刀误伤（打坏指控文件之外的测试）只有全量
@@ -100,6 +111,13 @@ def run_one(tid, manifest):
     subprocess.run(["git", "add", "-A"], cwd=d)
     subprocess.run(["git", "commit", "-qm", f"bench prey: {tid}"], cwd=d)
     print(f"  ▶ 开枪 {tid}（{manifest['issue']}）")
+    # 任务级刀口预算标定：金刀 × 1.5（地板 4）——全局 12 对 227（金刀 5）过松、
+    # 对窄任务全局 6 过紧。预算经 env 传给猎杀子进程（hunt 继承 os.environ）
+    gold = _gold_lines(manifest)
+    if gold:
+        budget = max(4, -(-gold * 3 // 2))          # ceil(gold × 1.5)
+        os.environ["TINYHARNESS_KNIFE_BUDGET"] = str(budget)
+        print(f"    刀口预算（任务级）：金刀 {gold} 行 × 1.5 → {budget}")
     res = hunt(d, manifest["tests"], f"{tid} {manifest['issue']}")
     baseline = manifest.get("baseline_full")
     if baseline is not None:

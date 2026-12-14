@@ -123,3 +123,11 @@ def test_collateral_verdict_pure():
     # hunt 本身 FAIL → 原样（不越权改判）
     v, c = bench_run._collateral_verdict("FAIL(1红)", base, base)
     assert v == "FAIL(1红)" and c is None
+
+
+def test_gold_lines_calibration():
+    """任务级预算的标定基准：金刀行数 = patch 的 +/- 行数和（文件头不算）"""
+    from bench import run as bench_run
+    m = {"gold_patch": "@@ -1,2 +1,3 @@\n-a\n@@ x\n+b\n+c\n--- old\n+++ new\n"}
+    assert bench_run._gold_lines(m) == 3          # -a +b +c；+++/--- 头不算
+    assert bench_run._gold_lines({"gold_patch": ""}) == 0     # 空 patch → 0 → 回落全局默认
