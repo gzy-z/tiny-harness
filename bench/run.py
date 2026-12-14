@@ -135,8 +135,10 @@ def write_report(rows, mode):
 
 
 def main():
-    mode = sys.argv[1] if len(sys.argv) > 1 else "--verify"
-    only = sys.argv[2] if len(sys.argv) > 2 else None
+    mode = sys.argv[1] if len(sys.argv) > 1 else ""
+    extra = [a for a in sys.argv[2:] if not a.startswith("--")]
+    only = extra[0] if extra else None
+    no_retry = "--no-retry" in sys.argv     # 实验模式：单轮裸测（护栏 A/B 的预注册要求——补枪不许污染单轮通过率）
     tasks = [(t, m) for t, m in discover() if not only or t == only]
     if not tasks:
         print("⛔ 没找到任务（bench/tasks/*/task.json）")
@@ -162,7 +164,7 @@ def main():
             print(f"    终审：{res['verdict']} · {res['tokens'] or 0:,} tokens")
             # 失败自动补枪（缺点清单#1）：单轮 ~90% → 任务级双轮 ~99%。
             # 补枪成绩同样入方差史——不覆盖首跑失败，两个数分开报
-            if not res["verdict"] == "PASS":
+            if not res["verdict"] == "PASS" and not no_retry:
                 print(f"    🔁 {tid} 首跑未过，自动补枪一轮")
                 res2 = run_one(tid, m)
                 _save_run(tid, m["issue"], res2)

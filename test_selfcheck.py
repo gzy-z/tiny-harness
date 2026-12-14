@@ -43,3 +43,29 @@ def test_run_command_gate_fails_closed():
     out = run_command("del 不存在的文件")        # 危险词触发确认门
     assert any(k in out for k in ("拒绝", "确认", "无法")), f"门炸了或没拒绝: {out!r}"
     assert not out.startswith("[退出码"), "门失效：命令真的执行了"
+
+
+# ---------- 下刀时机护栏（E菜）：227 验尸结论的防回归哨兵 ----------
+
+def test_guardrail_fires_on_wandering():
+    """漫游检测：累计读 ≥10 次且零修改 → 触发收敛提示（一次性）"""
+    import debug_agent
+    g = debug_agent._guardrail_factory()
+    assert g({"read_file": 9}) is None                       # 9 次未到线：不拦
+    nudge = g({"read_file": 8, "grep": 2, "list_dir": 1})    # 11 次零写：触发
+    assert nudge and "护栏" in nudge and "str_replace" in nudge
+    assert g({"read_file": 99, "grep": 99}) is None          # 只触发一次，不唠叨
+
+
+def test_guardrail_silent_when_knife_down():
+    """已动刀不拦：读了 50 处但下过一刀 = 手术路径，护栏闭嘴"""
+    import debug_agent
+    g = debug_agent._guardrail_factory()
+    assert g({"read_file": 50, "str_replace": 1}) is None
+
+
+def test_guardrail_counts_writes_including_failed():
+    """写工具账本含 write_file 与 str_replace 两把刀"""
+    import debug_agent
+    g = debug_agent._guardrail_factory()
+    assert g({"grep": 20, "write_file": 1}) is None          # write_file 也算动刀

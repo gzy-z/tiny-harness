@@ -276,6 +276,36 @@ def is_green(report):
     return "failed" not in report and "error" not in low
 
 
+# ---------- 下刀时机护栏（E菜：处方治"往哪修"，护栏治"何时动手"）----------
+# parse-227 验尸：失败轮 read 31 次 / str_replace 0 次（12 圈漫游耗尽零修改），
+# 成功轮 read 34 / str_replace 1（读完就手术）——读的量一样，差在下刀时机。
+# 行为稳定器的覆盖面从"方向"扩到"时机"：探索累计 N 次仍零修改 → 注入收敛提示。
+READ_TOOLS = ("read_file", "grep", "list_dir")
+WRITE_TOOLS = ("write_file", "str_replace")
+GUARDRAIL_BUDGET = 10       # 累计读 N 次仍零修改 → 触发（只触发一次，不唠叨）
+
+
+def _guardrail_factory():
+    """每个 run_loop 会话配一个护栏实例（一次性触发）。
+    返回 on_round 回调——机制在 loop.py（记账+注入），策略在这里。"""
+    fired = {"done": False}
+
+    def on_round(tool_counts):
+        if fired["done"]:
+            return None
+        reads = sum(tool_counts.get(t, 0) for t in READ_TOOLS)
+        writes = sum(tool_counts.get(t, 0) for t in WRITE_TOOLS)
+        if reads >= GUARDRAIL_BUDGET and writes == 0:
+            fired["done"] = True
+            return (f"【护栏】你已读了 {reads} 处代码、尚未做任何修改。"
+                    "若已定位根因：立即用 str_replace 做最小修改并 run_tests 验证；"
+                    "若尚未定位：先用一段话总结当前证据、锁定最可疑的一处——"
+                    "禁止继续扩大阅读范围。")
+        return None
+
+    return on_round
+
+
 def main():
     target = sys.argv[1] if len(sys.argv) > 1 else ""
     _arm_debug_tools()
@@ -303,7 +333,8 @@ def main():
         print(report[-400:])
         messages.append({"role": "user", "content":
                          f"pytest 输出如下，请定位修复，并调用 run_tests 验证：\n\n{report[-2500:]}"})
-        answer = run_loop(messages, DEBUG_TOOLS, max_rounds=12)
+        answer = run_loop(messages, DEBUG_TOOLS, max_rounds=12,
+                          on_round=_guardrail_factory())
         print(f"\n———— Agent 第 {i + 1} 轮总结：{answer[:200]} ————")
 
     # 终审：外壳自己跑一次，不采信模型的自述
