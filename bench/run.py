@@ -54,7 +54,12 @@ def verify_one(tid, manifest):
                             "-p", "no:cacheprovider", t],
                            cwd=repo, text=True, capture_output=True, env=env)
         out = r.stdout or ""
-        if "unrecognized arguments" in out or "no tests ran" in out or "ERROR: usage" in out:
+        # 引擎分诊（事故三 + test_bench 实测补的第四种死法）：collection error 的
+        # 输出是 "Interrupted: 1 error during collection"，三个老签名一个不沾，
+        # 会掉进"快照全绿（雷没了）"的错误诊断——没跑 ≠ 绿 ≠ 雷没了，三态必须分开
+        ENGINE_DEAD = ("unrecognized arguments", "no tests ran", "ERROR: usage",
+                       "error during collection", "ERROR: collecting")
+        if any(sig in out for sig in ENGINE_DEAD):
             return "BROKEN", "引擎没启动（环境红）"
         cur_failed |= set(re.findall(r"FAILED (\S+)", out))
     expect = set(manifest["accusations"])
@@ -111,14 +116,18 @@ def write_report(rows, mode):
         for tid, status, note in rows:
             lines.append(f"| {tid} | {status} | {note} |")
     else:
-        lines += ["| 任务 | issue | 复验史（tokens · 判定 · 刀口） |", "|---|---|---|"]
-        passes = total = 0
+        lines += ["| 任务 | issue | 复验史（tokens · 判定 · 刀口） | 任务级 |", "|---|---|---|---|"]
+        passes = total = task_pass = 0
         for tid, entry in sorted(rows.items()):
             hist = "；".join(f"{r['tokens'] or 0:,} · {r['verdict']} · {r['note']}" for r in entry["runs"])
+            ok = any(r["verdict"] == "PASS" for r in entry["runs"])
+            task_pass += ok
             passes += sum(1 for r in entry["runs"] if r["verdict"] == "PASS")
             total += len(entry["runs"])
-            lines.append(f"| {tid} | {entry['issue']} | {hist} |")
-        lines += ["", f"**复验累计：{passes}/{total} 轮**（方差史见每轮判定）", ""]
+            lines.append(f"| {tid} | {entry['issue']} | {hist} | {'PASS' if ok else 'FAIL'} |")
+        lines += ["",
+                  f"**任务级判定：{task_pass}/{len(rows)}**（预注册：任一轮指控全绿且无新失败即任务 PASS——含自动补枪）",
+                  f"**轮次通过率：{passes}/{total}**（每轮独立计——方差不许被任务级数字吃掉）", ""]
     lines += ["", f"> 生成时间 {time.strftime('%Y-%m-%d %H:%M')} · 判定解读由人写（数据不说话，人说话）"]
     REPORT.parent.mkdir(exist_ok=True)
     REPORT.write_text("\n".join(lines), encoding="utf-8")
@@ -151,6 +160,13 @@ def main():
             res = run_one(tid, m)
             _save_run(tid, m["issue"], res)
             print(f"    终审：{res['verdict']} · {res['tokens'] or 0:,} tokens")
+            # 失败自动补枪（缺点清单#1）：单轮 ~90% → 任务级双轮 ~99%。
+            # 补枪成绩同样入方差史——不覆盖首跑失败，两个数分开报
+            if not res["verdict"] == "PASS":
+                print(f"    🔁 {tid} 首跑未过，自动补枪一轮")
+                res2 = run_one(tid, m)
+                _save_run(tid, m["issue"], res2)
+                print(f"    补枪终审：{res2['verdict']} · {res2['tokens'] or 0:,} tokens")
         write_report(_load_runs(), "run")
 
     elif mode == "--report":

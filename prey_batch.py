@@ -211,7 +211,9 @@ def arm(repo, sha, label):
 
 
 def hunt(d, test_paths, label):
-    """跑杀：独立子进程 + 外壳终审 + 刀口面积。目标 = 装弹记录的指控书文件"""
+    """跑杀：独立子进程 + 外壳终审 + 刀口面积。目标 = 装弹记录的指控书文件。
+    全程输出落盘 hunt.log——猎杀过程不许只活在内存里（parse-227 复验翻车
+    43k tokens 无改动，事后想验尸连现场都没有，和六天悬案同病）。"""
     target = test_paths[0]                    # 指控书第一个文件即猎杀目标
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     print(f"  ▶ 开枪 {label}（目标 {target}）")
@@ -219,6 +221,8 @@ def hunt(d, test_paths, label):
                        capture_output=True, encoding="utf-8", errors="replace",
                        timeout=1200, env=env)
     out = (r.stdout or "") + (r.stderr or "")
+    (Path(d) / "hunt.log").write_text(
+        f"$ python debug_agent.py {target}\n{out}", encoding="utf-8", errors="replace")
     m = TOKEN_RE.search(out)
     tokens = int(m.group(1)) if m else None
 

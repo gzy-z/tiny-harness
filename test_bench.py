@@ -1,0 +1,110 @@
+"""test_bench.py — 静态任务集跑台自检哨兵
+
+缺点清单#4：判绿和持久化本身没人验——这周三跤全是这一族（引擎没
+点火×2 / rmtree 吞错 / json 没 import）。本文件把跑台的关键判定逻辑
+纳入哨兵体系：verify 三态、成绩落盘往返、双口径报表。不跑真猎杀
+（不花 LLM token）。
+
+其中 test_verify_engine_dead 是事故三的回归哨兵：ini 注入 --cov
+让引擎起不来时，必须判 BROKEN 而不是"全绿"。
+"""
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from bench import run as bench_run          # bench/run.py：顶层无副作用，main 只在 __main__ 跑
+
+BUGGY = "def add(a, b):\n    return a - b\n"          # 雷：减法冒充加法
+FIXED = "def add(a, b):\n    return a + b\n"
+TEST = "from calc import add\n\n\ndef test_add():\n    assert add(1, 2) == 3\n"
+
+
+@pytest.fixture
+def bench_env(tmp_path, monkeypatch):
+    """把跑台的 BENCH/WORK/REPORT 全部指向 tmp——真目录零接触"""
+    monkeypatch.setattr(bench_run, "BENCH", tmp_path / "bench")
+    monkeypatch.setattr(bench_run, "WORK", tmp_path / "work")
+    monkeypatch.setattr(bench_run, "REPORT", tmp_path / "report.md")
+    return tmp_path
+
+
+def _mk_task(bench_env, tid="demo", *, source=BUGGY, accusations=("test_calc.py::test_add",),
+             pyproject=None, test_source=TEST):
+    repo = bench_env / "bench" / "tasks" / tid / "repo"
+    repo.mkdir(parents=True, exist_ok=True)
+    (repo / "calc.py").write_text(source, encoding="utf-8")
+    (repo / "test_calc.py").write_text(test_source, encoding="utf-8")
+    manifest = {"id": tid, "tests": ["test_calc.py"], "accusations": list(accusations),
+                "issue": "demo", "repo": "demo/demo"}
+    if pyproject:
+        (repo / "pyproject.toml").write_text(pyproject, encoding="utf-8")
+    return tid, manifest
+
+
+def test_verify_ok(bench_env):
+    """快照带雷 + 指控集精确命中 → OK（体检的基本盘）"""
+    tid, m = _mk_task(bench_env)
+    assert bench_run.verify_one(tid, m)[0] == "OK"
+
+
+def test_verify_broken_mine_gone(bench_env):
+    """雷被治好（快照全绿）→ BROKEN：数据集烂掉的死法之一"""
+    tid, m = _mk_task(bench_env, source=FIXED)
+    status, note = bench_run.verify_one(tid, m)
+    assert status == "BROKEN" and "雷没了" in note
+
+
+def test_verify_drift_mine_missing(bench_env):
+    """指控集记了个现场不红的 id → DRIFT（雷失效分支：指控没红 = 雷没了或被修了）"""
+    tid, m = _mk_task(bench_env, accusations=("test_calc.py::test_ghost",))
+    status, note = bench_run.verify_one(tid, m)
+    assert status == "DRIFT" and "雷失效" in note
+
+
+def test_verify_drift_new_red(bench_env):
+    """现场红多于指控记录 → DRIFT（快照漂移分支：多了没记账的新红）"""
+    two_reds = TEST + "\n\ndef test_add2():\n    assert add(2, 2) == 5\n"
+    tid, m = _mk_task(bench_env, test_source=two_reds)
+    status, note = bench_run.verify_one(tid, m)
+    assert status == "DRIFT" and "快照漂移" in note
+
+
+def test_verify_engine_dead(bench_env):
+    """事故三回归哨兵：引擎没跑 ≠ 绿。verify 的 pytest 自带 -o addopts=（事故三
+    修法），ini 注入路线天然免疫——这里用 collection error 触发同一判定：
+    测试 import 不存在的模块 → 收集失败 → no tests ran → 必须判 BROKEN，
+    当年六脉全冤判"父提交不犯这病"，就是"引擎死亡"缺了分诊位。"""
+    dead = "import not_exist_module\n\n\ndef test_add():\n    assert True\n"
+    tid, m = _mk_task(bench_env, test_source=dead)
+    status, note = bench_run.verify_one(tid, m)
+    assert status == "BROKEN" and "引擎" in note
+
+
+def test_runs_roundtrip(bench_env):
+    """成绩落盘往返：_save_run 写 → _load_runs 读 → 分毫不差（json 没 import 的那跤的回归）"""
+    bench_run.WORK.mkdir(parents=True)
+    bench_run._save_run("demo", "demo issue", {"tokens": 123, "verdict": "PASS", "note": "x"})
+    bench_run._save_run("demo", "demo issue", {"tokens": 456, "verdict": "FAIL(1红)", "note": "y"})
+    loaded = bench_run._load_runs()
+    assert loaded["demo"]["issue"] == "demo issue"
+    assert [r["tokens"] for r in loaded["demo"]["runs"]] == [123, 456]
+    assert [r["verdict"] for r in loaded["demo"]["runs"]] == ["PASS", "FAIL(1红)"]
+
+
+def test_report_dual_metrics(bench_env):
+    """双口径报表：任务级判定（任一轮绿）与轮次通过率分开报——方差不许被任务级数字吃掉"""
+    rows = {
+        "demo": {"issue": "demo",
+                 "runs": [{"tokens": 100, "verdict": "FAIL(1红)", "note": "无改动"},
+                          {"tokens": 200, "verdict": "PASS", "note": "1 file changed"}]},
+        "demo2": {"issue": "demo2",
+                  "runs": [{"tokens": 300, "verdict": "PASS", "note": "1 file changed"}]},
+    }
+    bench_run.write_report(rows, "run")
+    text = bench_run.REPORT.read_text(encoding="utf-8")
+    assert "任务级判定：2/2" in text          # demo 靠第二轮 PASS 翻盘
+    assert "轮次通过率：2/3" in text          # 但轮次账不认翻盘，2/3 就是 2/3
