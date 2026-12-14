@@ -5,21 +5,22 @@
 复验在 bench/.work 的快照副本上跑，原数据零接触；复验杀不进病历库（防重复挂号）。
 复验成绩持久化在 bench/.work/results.json（方差史），报表从持久层重建。
 
-## 本轮（run · 2026-12-15 02:28）
+## 本轮（run · 2026-12-15 02:50）
 
-| 任务 | issue | 复验史（tokens · 判定 · 刀口） |
-|---|---|---|
-| parse-223 | #223 时间戳微秒精度丢失 | 39,946 · PASS · 1 file changed, 2 insertions(+), 1 deletion(-) |
-| parse-227 | #227 零精度浮点解析（'1.' 被当 int） | 43,867 · FAIL(1红) · 无改动 |
-| parse-257 | #257 纯时间结果丢时区偏移 | 47,085 · PASS · 1 file changed, 1 insertion(+), 1 deletion(-) |
-| parse-267 | #267 大小写不敏感月份名归一化 | 37,995 · PASS · 1 file changed, 4 insertions(+), 1 deletion(-)；31,657 · PASS · 1 file changed, 1 insertion(+), 1 deletion(-) |
-| parse-275 | #275 时区感知结果可 pickle | 54,932 · PASS · 1 file changed, 9 insertions(+) |
-| parse-ampm | 大小写不敏感下 am/pm 与 Zulu 转换 | 42,177 · PASS · 1 file changed, 2 insertions(+), 2 deletions(-) |
-| slugify-149 | #149 特殊字符大写处理 | 19,170 · PASS · 1 file changed, 1 deletion(-) |
-| slugify-194 | #194 错误路径原子性（半改列表） | 18,146 · PASS · 1 file changed, 4 insertions(+) |
-| slugify-196 | #196 参数校验（bool 是 int 子类静默截断） | 37,014 · PASS · 1 file changed, 4 insertions(+) |
+| 任务 | issue | 复验史（tokens · 判定 · 刀口） | 任务级 |
+|---|---|---|---|
+| parse-223 | #223 时间戳微秒精度丢失 | 39,946 · PASS · 1 file changed, 2 insertions(+), 1 deletion(-) | PASS |
+| parse-227 | #227 零精度浮点解析（'1.' 被当 int） | 43,867 · FAIL(1红) · 无改动；39,949 · FAIL(1红) · 无改动；41,970 · PASS ·  1 file changed, 2 insertions(+), 2 deletions(-) | PASS |
+| parse-257 | #257 纯时间结果丢时区偏移 | 47,085 · PASS · 1 file changed, 1 insertion(+), 1 deletion(-) | PASS |
+| parse-267 | #267 大小写不敏感月份名归一化 | 37,995 · PASS · 1 file changed, 4 insertions(+), 1 deletion(-)；31,657 · PASS · 1 file changed, 1 insertion(+), 1 deletion(-) | PASS |
+| parse-275 | #275 时区感知结果可 pickle | 54,932 · PASS · 1 file changed, 9 insertions(+) | PASS |
+| parse-ampm | 大小写不敏感下 am/pm 与 Zulu 转换 | 42,177 · PASS · 1 file changed, 2 insertions(+), 2 deletions(-) | PASS |
+| slugify-149 | #149 特殊字符大写处理 | 19,170 · PASS · 1 file changed, 1 deletion(-) | PASS |
+| slugify-194 | #194 错误路径原子性（半改列表） | 18,146 · PASS · 1 file changed, 4 insertions(+) | PASS |
+| slugify-196 | #196 参数校验（bool 是 int 子类静默截断） | 37,014 · PASS · 1 file changed, 4 insertions(+) | PASS |
 
-**复验累计：9/10 轮**（方差史见每轮判定）
+**任务级判定：9/9**（预注册：任一轮指控全绿且无新失败即任务 PASS——含自动补枪）
+**轮次通过率：10/12**（每轮独立计——方差不许被任务级数字吃掉）
 
 
-> 生成时间 2026-12-15 02:28 · 判定解读由人写（数据不说话，人说话）
+> 生成时间 2026-12-15 02:50 · 判定解读由人写（数据不说话，人说话）
