@@ -308,8 +308,9 @@ def _guardrail_factory():
 
 # ---------- 第二道护栏：刀口预算（治"下多稳"——第一道治"何时下刀"）----------
 # 护栏实验第 2 发 +8/-2（标准刀 4 倍宽）：被推下刀后改动仍可能过宽。铁律 2
-# （最小修改）从口头约束升级为机制干预。预算 12 = 上游九杀金刀的分布上限。
-KNIFE_BUDGET = 12
+# （最小修改）从口头约束升级为机制干预。预算 12 = 上游九杀金刀的分布上限；
+# 效度实验可用 TINYHARNESS_KNIFE_BUDGET 压线（如 6）逼它真实触发。
+KNIFE_BUDGET = int(os.environ.get("TINYHARNESS_KNIFE_BUDGET", "12"))
 
 
 def _diff_lines():
@@ -324,8 +325,10 @@ def _diff_lines():
 
 
 def _knife_guardrail_factory():
-    """刀口护栏：动刀后 diff 超预算且未收工 → 提示检查无关改动（一次性）。
-    未动刀不管（那是第一道的辖区）——两道护栏各管一段。"""
+    """刀口护栏：动刀后 diff 超预算且未收工 → 提示收刀（一次性）。
+    未动刀不管（那是第一道的辖区）——两道护栏各管一段。
+    回退建议只提 str_replace/write_file——Agent 工具白名单里没有
+    run_command，开 git checkout 的空头支票它兑现不了。"""
     fired = {"done": False}
 
     def on_round(tool_counts):
@@ -339,8 +342,8 @@ def _knife_guardrail_factory():
             fired["done"] = True
             return (f"【刀口护栏】当前 diff 已 {total} 行（预算 {KNIFE_BUDGET}）。"
                     "铁律是最小修改：检查改动里有没有与红测试无关的部分——"
-                    "有就 git checkout -- <文件> 回退；确实都是必要的，"
-                    "立即 run_tests 验证并收工，不要再扩大改动。")
+                    "有就用 str_replace 把无关改动改回去（或 write_file 恢复后只留必要修改）；"
+                    "确实都是必要的，立即 run_tests 验证并收工，不要再扩大改动。")
         return None
 
     return on_round

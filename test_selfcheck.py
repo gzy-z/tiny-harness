@@ -87,7 +87,9 @@ def test_knife_guardrail_fires_over_budget(monkeypatch):
     monkeypatch.setattr(debug_agent, "_diff_lines", lambda: 13)
     g = debug_agent._knife_guardrail_factory()
     nudge = g({"str_replace": 1})
-    assert nudge and "刀口护栏" in nudge and "checkout" in nudge
+    # 回退建议必须落在 Agent 能力圈内（白名单无 run_command——git checkout 是空头支票）
+    assert nudge and "刀口护栏" in nudge and "str_replace" in nudge
+    assert "checkout" not in nudge
     assert g({"str_replace": 5}) is None          # 一次性
 
 
