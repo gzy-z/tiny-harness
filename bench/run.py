@@ -25,7 +25,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BENCH = ROOT / "bench"
 WORK = BENCH / ".work"
-REPORT = ROOT / "notes" / "bench_static.md"
+REPORT = ROOT / "notes" / "bench_static.md"          # 复验战报（方差史）
+REPORT_VERIFY = ROOT / "notes" / "bench_verify.md"   # 体检报告——分家（自测抓的互踩：共用一个文件时 --verify 会顶掉复验史）
 PY = sys.executable
 sys.path.insert(0, str(ROOT))    # bench/ 子目录跑——根入 path 才能借 prey_batch（顶层一次，函数重写带不走）
 
@@ -175,9 +176,10 @@ def write_report(rows, mode):
                   f"**任务级判定：{task_pass}/{len(rows)}**（预注册：任一轮指控全绿且无新失败即任务 PASS——含自动补枪）",
                   f"**轮次通过率：{passes}/{total}**（每轮独立计——方差不许被任务级数字吃掉）", ""]
     lines += ["", f"> 生成时间 {time.strftime('%Y-%m-%d %H:%M')} · 判定解读由人写（数据不说话，人说话）"]
-    REPORT.parent.mkdir(exist_ok=True)
-    REPORT.write_text("\n".join(lines), encoding="utf-8")
-    print(f"\n报表：{REPORT}")
+    out = REPORT_VERIFY if mode == "verify" else REPORT   # 分家：体检报告不顶掉复验史
+    out.parent.mkdir(exist_ok=True)
+    out.write_text("\n".join(lines), encoding="utf-8")
+    print(f"\n报表：{out}")
 
 
 def main():

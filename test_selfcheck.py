@@ -111,3 +111,40 @@ def test_round_policies_first_fire_wins():
     assert "护栏" in nudge and "尚未做任何修改" in nudge
     # 两道都满足不了时 → None
     assert on_round({"read_file": 2}) is None
+
+
+# ---------- 自测第四轮（12-15）：防污染门全覆盖 + 处方去重 + 坏值防御 ----------
+
+def test_casecard_gate_covers_all_archive_paths(tmp_path, monkeypatch):
+    """防污染门设在 save_casecard 本体：watch_mode 的归档也必须被挡
+    （自测抓的洞——原门只挡 _archive_kill，监督模式漏在外面）"""
+    import debug_agent
+    monkeypatch.setattr(debug_agent, "CASEBOOK", tmp_path)
+    monkeypatch.setenv("TINYHARNESS_NO_CASEBOOK", "1")
+    card, status = debug_agent.save_casecard("w.py", "ValueError: x", "修好了\n处方：改 A 行")
+    assert card is None and "防污染" in status
+    assert not list(tmp_path.glob("*.md"))            # 一个文件都没写
+
+
+def test_casecard_no_duplicate_prescription(tmp_path, monkeypatch):
+    """处方只出现一次：answer 尾部的处方行要剥掉（自测抓的复读 wart）"""
+    import debug_agent
+    monkeypatch.setattr(debug_agent, "CASEBOOK", tmp_path)
+    monkeypatch.delenv("TINYHARNESS_NO_CASEBOOK", raising=False)
+    answer = "根因是 X。\n处方：改 A 行的判断"
+    card, status = debug_agent.save_casecard("a.py", "KeyError: k", answer)
+    text = card.read_text(encoding="utf-8")
+    assert text.count("改 A 行的判断") == 1            # 提取段一处，原文已剥干净
+    assert "处方：改" not in text                       # 完整复盘段不带处方行
+    assert "## 处方" in text
+
+
+def test_env_int_bad_value_falls_back(monkeypatch):
+    """KNIFE_BUDGET 坏值回落默认不崩（自测抓的裸奔：非数字 ValueError）"""
+    import debug_agent
+    monkeypatch.setenv("TINYHARNESS_KNIFE_BUDGET", "六")
+    assert debug_agent._env_int("TINYHARNESS_KNIFE_BUDGET", 12) == 12
+    monkeypatch.setenv("TINYHARNESS_KNIFE_BUDGET", "6")
+    assert debug_agent._env_int("TINYHARNESS_KNIFE_BUDGET", 12) == 6
+    monkeypatch.delenv("TINYHARNESS_KNIFE_BUDGET", raising=False)
+    assert debug_agent._env_int("TINYHARNESS_KNIFE_BUDGET", 12) == 12

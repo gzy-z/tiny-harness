@@ -162,7 +162,11 @@ def load_casebook(crash):
 
 def save_casecard(target, crash, answer):
     """修好归档病例卡：处方段（复诊只读它）+ 完整复盘（给人深读）。
-    圈数耗尽的答案照存但标未结案——loader 会跳过它（没验证的数据不进机器通道）。"""
+    圈数耗尽的答案照存但标未结案——loader 会跳过它（没验证的数据不进机器通道）。
+    防污染门设在函数本体——红测试/监督/症状所有归档路径一夫当关（自测抓的洞：
+    原门只挡 _archive_kill，watch_mode 的归档漏在外面）。"""
+    if os.environ.get("TINYHARNESS_NO_CASEBOOK"):
+        return None, "未归档（bench 复验防污染门）"
     CASEBOOK.mkdir(parents=True, exist_ok=True)
     last = [l.strip() for l in crash.split("\n") if l.strip()][-1]
     err_type = last.split(":")[0]
@@ -175,6 +179,8 @@ def save_casecard(target, crash, answer):
         rx = m.group(1).strip()
     else:
         rx = answer.strip().split("\n")[0][:80]   # 兜底：首行截 80 字
+    # 完整复盘段剥掉尾部的处方行——处方已单列一段，原文再带一遍是复读（自测抓的 wart）
+    body = re.sub(r"^处方[：:]\s*.+$\n?", "", answer, flags=re.M).rstrip() or answer
     card = CASEBOOK / f"{cid}_{err_type}.md"
     n = 2
     while card.exists():                       # 同分钟同病种双卡：加序号防覆盖
@@ -185,7 +191,7 @@ def save_casecard(target, crash, answer):
         f"## 处方（复诊只读这段）\n{rx}\n\n"
         f"## 症状（报错栈末段）\n```\n{crash[-600:]}\n```\n\n"
         f"## 涉及程序\n{target}\n\n"
-        f"## 根因与修法（完整复盘，供人深读）\n{answer}\n",
+        f"## 根因与修法（完整复盘，供人深读）\n{body}\n",
         encoding="utf-8")
     return card, ("未结案" if exhausted else "含处方")   # 归档事件由调用方 emit（跑批 collector 要收）
 
@@ -223,7 +229,8 @@ def watch_mode(target, on_event=None):
                 proc.terminate()
                 if fixes > 0 and last_crash and answer:
                     card, status = save_casecard(target, last_crash, answer)  # 修好的病归档复利
-                    emit("watch", f"📋 已归档病例卡：{card}（{status}）")
+                    if card:
+                        emit("watch", f"📋 已归档病例卡：{card}（{status}）")
                 return True
         # 流到 EOF：进程宣判——退出码是运行时的唯一裁判
         rc = proc.wait()
@@ -310,7 +317,19 @@ def _guardrail_factory():
 # 护栏实验第 2 发 +8/-2（标准刀 4 倍宽）：被推下刀后改动仍可能过宽。铁律 2
 # （最小修改）从口头约束升级为机制干预。预算 12 = 上游九杀金刀的分布上限；
 # 效度实验可用 TINYHARNESS_KNIFE_BUDGET 压线（如 6）逼它真实触发。
-KNIFE_BUDGET = int(os.environ.get("TINYHARNESS_KNIFE_BUDGET", "12"))
+
+
+def _env_int(name, default):
+    """环境变量读整数——坏值回落默认并留痕（自测抓的裸奔：非数字直接崩）"""
+    raw = os.environ.get(name)
+    try:
+        return int(raw) if raw is not None else default
+    except ValueError:
+        print(f"⚠️ {name}={raw!r} 不是数字——回落 {default}")
+        return default
+
+
+KNIFE_BUDGET = _env_int("TINYHARNESS_KNIFE_BUDGET", 12)
 
 
 def _diff_lines():
@@ -408,9 +427,8 @@ def main():
 
 def _archive_kill(target, first_report, answer):
     """战果归档（Day24：红测试模式接飞轮——十/十一/十二杀这类外来战果进病历库）。
-    症状 = 指控书的 FAILED 行 + 提炼的异常名；涉及文件 = git diff 实际动过的源码。"""
-    if os.environ.get("TINYHARNESS_NO_CASEBOOK"):
-        return          # bench 复验台设此门：同一 bug 只挂一张卡（病历库是复诊库，不是战绩账本）
+    症状 = 指控书的 FAILED 行 + 提炼的异常名；涉及文件 = git diff 实际动过的源码。
+    防污染门在 save_casecard 本体（所有归档路径一夫当关）。"""
     if not first_report or not answer:
         return
     lines = first_report.split("\n")
@@ -423,7 +441,8 @@ def _archive_kill(target, first_report, answer):
     sources = [f for f in modified
                if not Path(f).name.lower().startswith("test")] or [target]
     card, status = save_casecard("、".join(sources), symptom, answer)
-    print(f"📋 战果归档（红测试模式接飞轮）：{card}（{status}）")
+    if card:
+        print(f"📋 战果归档（红测试模式接飞轮）：{card}（{status}）")
 
 
 if __name__ == "__main__":
