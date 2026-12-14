@@ -306,6 +306,60 @@ def _guardrail_factory():
     return on_round
 
 
+# ---------- 第二道护栏：刀口预算（治"下多稳"——第一道治"何时下刀"）----------
+# 护栏实验第 2 发 +8/-2（标准刀 4 倍宽）：被推下刀后改动仍可能过宽。铁律 2
+# （最小修改）从口头约束升级为机制干预。预算 12 = 上游九杀金刀的分布上限。
+KNIFE_BUDGET = 12
+
+
+def _diff_lines():
+    """当前工作区刀口行数（git diff --numstat 求和；未跟踪新文件不计——盲区已记档）"""
+    r = subprocess.run(["git", "diff", "--numstat"], capture_output=True, text=True)
+    total = 0
+    for line in (r.stdout or "").splitlines():
+        parts = line.split("\t")
+        if len(parts) == 3 and parts[0].isdigit():
+            total += int(parts[0]) + int(parts[1])
+    return total
+
+
+def _knife_guardrail_factory():
+    """刀口护栏：动刀后 diff 超预算且未收工 → 提示检查无关改动（一次性）。
+    未动刀不管（那是第一道的辖区）——两道护栏各管一段。"""
+    fired = {"done": False}
+
+    def on_round(tool_counts):
+        if fired["done"]:
+            return None
+        writes = sum(tool_counts.get(t, 0) for t in WRITE_TOOLS)
+        if not writes:
+            return None
+        total = _diff_lines()
+        if total > KNIFE_BUDGET:
+            fired["done"] = True
+            return (f"【刀口护栏】当前 diff 已 {total} 行（预算 {KNIFE_BUDGET}）。"
+                    "铁律是最小修改：检查改动里有没有与红测试无关的部分——"
+                    "有就 git checkout -- <文件> 回退；确实都是必要的，"
+                    "立即 run_tests 验证并收工，不要再扩大改动。")
+        return None
+
+    return on_round
+
+
+def _round_policies(*factories):
+    """多道护栏合成一个 on_round：先触发先赢（一轮只注入一条，提示不互相踩）"""
+    pols = [f() for f in factories]
+
+    def on_round(tool_counts):
+        for p in pols:
+            nudge = p(tool_counts)
+            if nudge:
+                return nudge
+        return None
+
+    return on_round
+
+
 def main():
     target = sys.argv[1] if len(sys.argv) > 1 else ""
     _arm_debug_tools()
@@ -334,7 +388,8 @@ def main():
         messages.append({"role": "user", "content":
                          f"pytest 输出如下，请定位修复，并调用 run_tests 验证：\n\n{report[-2500:]}"})
         answer = run_loop(messages, DEBUG_TOOLS, max_rounds=12,
-                          on_round=_guardrail_factory())
+                          on_round=_round_policies(_guardrail_factory,
+                                                   _knife_guardrail_factory))
         print(f"\n———— Agent 第 {i + 1} 轮总结：{answer[:200]} ————")
 
     # 终审：外壳自己跑一次，不采信模型的自述

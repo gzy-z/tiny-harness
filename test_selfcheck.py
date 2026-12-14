@@ -69,3 +69,43 @@ def test_guardrail_counts_writes_including_failed():
     import debug_agent
     g = debug_agent._guardrail_factory()
     assert g({"grep": 20, "write_file": 1}) is None          # write_file 也算动刀
+
+
+# ---------- 第二道护栏：刀口预算（治"下多稳"——第一道治"何时下刀"）----------
+
+def test_knife_guardrail_ignores_pre_knife(monkeypatch):
+    """未动刀不管：还没下刀是第一道护栏的辖区，刀口护栏闭嘴"""
+    import debug_agent
+    monkeypatch.setattr(debug_agent, "_diff_lines", lambda: 999)
+    g = debug_agent._knife_guardrail_factory()
+    assert g({"read_file": 50}) is None
+
+
+def test_knife_guardrail_fires_over_budget(monkeypatch):
+    """动刀后 diff 超预算 → 触发（含回退指引，一次性）"""
+    import debug_agent
+    monkeypatch.setattr(debug_agent, "_diff_lines", lambda: 13)
+    g = debug_agent._knife_guardrail_factory()
+    nudge = g({"str_replace": 1})
+    assert nudge and "刀口护栏" in nudge and "checkout" in nudge
+    assert g({"str_replace": 5}) is None          # 一次性
+
+
+def test_knife_guardrail_silent_within_budget(monkeypatch):
+    """动刀但 diff 在预算内 = 手术正常，不打扰"""
+    import debug_agent
+    monkeypatch.setattr(debug_agent, "_diff_lines", lambda: 12)
+    g = debug_agent._knife_guardrail_factory()
+    assert g({"str_replace": 3}) is None
+
+
+def test_round_policies_first_fire_wins():
+    """组合器先触发先赢：一轮只注入一条提示，两道护栏不互相踩"""
+    import debug_agent
+    on_round = debug_agent._round_policies(debug_agent._guardrail_factory,
+                                           debug_agent._knife_guardrail_factory)
+    # 只满足第一道条件（读多零写）→ 第一道的提示
+    nudge = on_round({"read_file": 20})
+    assert "护栏" in nudge and "尚未做任何修改" in nudge
+    # 两道都满足不了时 → None
+    assert on_round({"read_file": 2}) is None

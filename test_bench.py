@@ -108,3 +108,18 @@ def test_report_dual_metrics(bench_env):
     text = bench_run.REPORT.read_text(encoding="utf-8")
     assert "任务级判定：2/2" in text          # demo 靠第二轮 PASS 翻盘
     assert "轮次通过率：2/3" in text          # 但轮次账不认翻盘，2/3 就是 2/3
+
+
+def test_collateral_verdict_pure():
+    """全量终审判定（纯函数）：指控转绿 + 全量红 ⊆ 基线才 PASS；新红 = 误伤"""
+    from bench import run as bench_run
+    base = ["test_parse.py::t1"]
+    # 指控绿 + 无新红（全量红 ⊆ 基线）→ PASS，误伤清单空
+    v, c = bench_run._collateral_verdict("PASS", [], base)
+    assert v == "PASS" and c == []
+    # 指控绿 + 基线外新红 → FAIL(误伤)
+    v, c = bench_run._collateral_verdict("PASS", base + ["test_bugs.py::t5"], base)
+    assert v == "FAIL(误伤1)" and c == ["test_bugs.py::t5"]
+    # hunt 本身 FAIL → 原样（不越权改判）
+    v, c = bench_run._collateral_verdict("FAIL(1红)", base, base)
+    assert v == "FAIL(1红)" and c is None

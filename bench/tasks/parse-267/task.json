@@ -13,5 +13,8 @@
  "gold_patch": "@@ -270,7 +270,9 @@ def date_convert(\n         if m.isdigit():\n             m = int(m)\n         else:\n-            m = MONTHS_MAP[m]\n+            # matching is case-insensitive (re.IGNORECASE), so normalise the\n+            # captured month name before the case-sensitive lookup below\n+            m = MONTHS_MAP[m.capitalize()]\n         d = int(d)\n         d = datetime(y, m, d, H, M, S, u, tzinfo=tz)\n ",
  "knife_note": "刀口与人类一字不差（MONTHS_MAP[m.capitalize()]，第三例）",
  "exported_from": "E:\\桌面\\AI\\prey_batch\\0f6e9e5fd0 @ HEAD",
- "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿 9/9 之后）"
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿 9/9 之后）",
+ "baseline_full": [
+  "tests/test_bugs.py::test_case_insensitive_month_names"
+ ]
 }

@@ -73,10 +73,24 @@ def verify_one(tid, manifest):
     return "DRIFT", f"多出 {len(cur_failed - expect)} 条新红（快照漂移）"
 
 
+def _collateral_verdict(hunt_verdict, full_failed, baseline_full):
+    """全量终审（第二道护栏的判定层）：指控转绿还不够——猎场全量测试的
+    红集不许超出装弹基线。宽刀误伤（打坏指控文件之外的测试）只有全量
+    口径能看见（侦察实证：终审只查指控文件时，误伤是盲的）。
+    返回 (最终判定, 误伤清单)。"""
+    if not hunt_verdict.startswith("PASS"):
+        return hunt_verdict, None
+    collateral = sorted(set(full_failed) - set(baseline_full))
+    if collateral:
+        return f"FAIL(误伤{len(collateral)})", collateral
+    return "PASS", collateral
+
+
 def run_one(tid, manifest):
     """复验猎杀：复制快照到 .work（原数据零接触）→ git 装弹 → debug_agent → 外壳终审。
     目录带时间戳唯一化——Windows 句柄残留会让 rmtree 静默失败（ignore_errors 吞错），
-    固定目录名下一轮 copytree 直接撞车（首轮回放摔的那一跤）。"""
+    固定目录名下一轮 copytree 直接撞车（首轮回放摔的那一跤）。
+    hunt 终审只查指控文件；全量终审补第二只眼：全量红集 ⊆ 装弹基线才放行 PASS。"""
     from prey_batch import hunt          # 组合根复用：同一把猎刀，不重铸（path 修正已置模块顶层）
     src = BENCH / "tasks" / tid / "repo"
     WORK.mkdir(exist_ok=True)
@@ -86,7 +100,21 @@ def run_one(tid, manifest):
     subprocess.run(["git", "add", "-A"], cwd=d)
     subprocess.run(["git", "commit", "-qm", f"bench prey: {tid}"], cwd=d)
     print(f"  ▶ 开枪 {tid}（{manifest['issue']}）")
-    return hunt(d, manifest["tests"], f"{tid} {manifest['issue']}")
+    res = hunt(d, manifest["tests"], f"{tid} {manifest['issue']}")
+    baseline = manifest.get("baseline_full")
+    if baseline is not None:
+        v = subprocess.run([PY, "-m", "pytest", "-q", "-o", "addopts=",
+                            "-o", "python_files=test*.py"], cwd=d, text=True,
+                           capture_output=True, encoding="utf-8", errors="replace")
+        full_failed = re.findall(r"FAILED (\S+)", v.stdout or "")
+        verdict, collateral = _collateral_verdict(res["verdict"], full_failed, baseline)
+        if verdict != res["verdict"]:
+            print(f"    全量终审：{verdict} —— 误伤 {collateral[:3]}")
+            res = {**res, "verdict": verdict,
+                   "note": f"{res['note']}；误伤{len(collateral)}: {collateral[:2]}"}
+        else:
+            print(f"    全量终审：全量零新红（指控之外也干净）")
+    return res
 
 
 def _load_runs():
