@@ -13,6 +13,7 @@ n 复验随时开。数据驱动（bench/tasks/*/task.json 即任务，无硬编
   复验杀不进病例库（TINYHARNESS_NO_CASEBOOK：同一 bug 一张卡，病历库是复诊库不是战绩账本）
 """
 
+import json
 import os
 import re
 import shutil
@@ -38,7 +39,6 @@ def discover():
 
 
 def json_load(p):
-    import json
     return json.loads(p.read_text(encoding="utf-8"))
 
 
@@ -154,7 +154,12 @@ def main():
         write_report(_load_runs(), "run")
 
     elif mode == "--report":
-        print("报表只读模式没实现（报表由 verify/run 自动写）")
+        # 从持久层重建报表——补录/复盘用（战果落了盘，报表随时可重铸）
+        runs = _load_runs()
+        if not runs:
+            print("⛔ 持久层空（bench/.work/results.json）——先跑 --run")
+            return
+        write_report(runs, "run")
 
     else:
         print(__doc__)
