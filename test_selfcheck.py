@@ -175,3 +175,15 @@ def test_repro_guardrail_silent_after_repro_exists(monkeypatch, tmp_path):
     (tmp_path / "test_repro.py").write_text("def test_x():\n    assert True\n", encoding="utf-8")
     g = debug_agent._repro_guardrail_factory()
     assert g({"read_file": 99, "grep": 99}) is None
+
+
+def test_repro_guardrail_accepts_tests_dir(monkeypatch, tmp_path):
+    """双口径：复现测试写进 tests/ 也算阶段一完成（267 实战——Agent 按项目
+    惯例写 tests/test_repro.py，单口径把修好的病误判成未复现）"""
+    import debug_agent
+    from pathlib import Path
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_repro.py").write_text("def test_x():\n    assert True\n", encoding="utf-8")
+    g = debug_agent._repro_guardrail_factory()
+    assert g({"read_file": 99}) is None

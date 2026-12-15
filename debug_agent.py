@@ -401,8 +401,8 @@ def _repro_guardrail_factory():
     fired = {"n": 0}
 
     def on_round(tool_counts):
-        if Path("test_repro.py").exists():
-            return None          # 复现测试已立 = 阶段一完成，闭嘴
+        if Path("test_repro.py").exists() or Path("tests/test_repro.py").exists():
+            return None          # 复现测试已立 = 阶段一完成，闭嘴（双口径：Agent 可能按项目惯例写进 tests/）
         reads = sum(tool_counts.get(t, 0) for t in READ_TOOLS)
         if reads < 8:
             return None
