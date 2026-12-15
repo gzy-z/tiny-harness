@@ -67,7 +67,9 @@ SYMPTOM_PROMPT = (
     "写一个最小复现测试（只断言正确期望值，不猜内部实现），"
     "然后 run_tests 跑它确认是红的——红 = 症状复现成功。\n"
     "阶段二（修复）：定位源码 bug，最小修改修复，run_tests 直到复现测试全绿。\n"
-    "铁律：测试是唯一裁判；只修源码，禁止改复现测试的期望值（那是作弊）；"
+    "铁律：测试是唯一裁判；先复现后探索——写复现测试前禁止大范围读源码"
+    "（症状模式实测死法：先看别人测试怎么写，探索吃光预算没写一行测试）；"
+    "只修源码，禁止改复现测试的期望值（那是作弊）；"
     "修完跑全量哨兵确认没弄坏别的。"
 )
 
@@ -84,10 +86,12 @@ def symptom_mode(symptom):
 
     messages = [{"role": "system", "content": SYMPTOM_PROMPT},
                 {"role": "user", "content": f"症状：{symptom}\n请先复现，再修复。"}]
-    # 护栏同样上岗（症状模式实战暴露：裸 run_loop 漫游 16 圈耗尽没写复现测试——
-    # 60k tokens 全在读源码。chat/chat_stream 双入口教训的同族复发，此处补齐）
-    run_loop(messages, DEBUG_TOOLS, max_rounds=16,
-             on_round=_round_policies(_guardrail_factory, _knife_guardrail_factory))
+    # 症状模式专用护栏组合（#6 改进版）：repro 护栏逼阶段一（写复现测试），
+    # 刀口护栏管阶段二（修源码的预算）——通用护栏被 267 实战证明会被无视，换更强的
+    # 圈数 16→28：症状模式工作量 ≈ 红测试 2 倍（设计+写+跑+读+修+迭代）
+    run_loop(messages, DEBUG_TOOLS, max_rounds=28,
+             on_round=_round_policies(_repro_guardrail_factory,
+                                      _knife_guardrail_factory))
 
     # 终审：复现测试存在且绿 + 全量哨兵绿（外壳不采信模型自述）
     print("\n———— 外壳终审 ————")
@@ -385,6 +389,30 @@ def _round_policies(*factories):
             if nudge:
                 return nudge
         return None
+
+    return on_round
+
+
+def _repro_guardrail_factory():
+    """症状模式专用护栏（#6 改进版）：症状模式的"下刀"= 写 test_repro.py。
+    实战死法：通用护栏读≥10 零写——症状模式 267 那发无视单次提示继续 grep，
+    64k tokens 耗尽没写一行测试。本护栏更早（读≥8）、更强（两段式）、
+    目标更明确（写 test_repro.py 而非泛泛"动手"）。"""
+    fired = {"n": 0}
+
+    def on_round(tool_counts):
+        if Path("test_repro.py").exists():
+            return None          # 复现测试已立 = 阶段一完成，闭嘴
+        reads = sum(tool_counts.get(t, 0) for t in READ_TOOLS)
+        if reads < 8:
+            return None
+        fired["n"] += 1
+        if fired["n"] == 1:
+            return (f"【症状护栏】你已读了 {reads} 处代码，复现测试 test_repro.py 还不存在。"
+                    "立刻用 write_file 写一个最小复现测试（断言正确期望值），"
+                    "run_tests 确认它是红的——这是阶段一，禁止继续阅读。")
+        return ("【症状护栏·最后警告】仍未创建 test_repro.py。现在就写它——"
+                "再拖下去预算耗尽将两手空空。")
 
     return on_round
 

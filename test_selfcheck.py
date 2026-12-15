@@ -148,3 +148,27 @@ def test_env_int_bad_value_falls_back(monkeypatch):
     assert debug_agent._env_int("TINYHARNESS_KNIFE_BUDGET", 12) == 6
     monkeypatch.delenv("TINYHARNESS_KNIFE_BUDGET", raising=False)
     assert debug_agent._env_int("TINYHARNESS_KNIFE_BUDGET", 12) == 12
+
+
+# ---------- #6 改进版：症状模式专用护栏（逼先写复现测试） ----------
+
+def test_repro_guardrail_fires_before_repro_exists(monkeypatch):
+    """读 ≥8 且 test_repro.py 不存在 → 两段式强提示（第一段含 write_file 指令）"""
+    import debug_agent
+    from pathlib import Path
+    g = debug_agent._repro_guardrail_factory()
+    assert g({"read_file": 7}) is None                       # 7 次未到线
+    n1 = g({"read_file": 6, "grep": 3})                      # 9 次：第一段
+    assert n1 and "症状护栏" in n1 and "write_file" in n1 and "test_repro.py" in n1
+    n2 = g({"grep": 20})                                     # 继续：最后警告段
+    assert n2 and "最后警告" in n2
+
+
+def test_repro_guardrail_silent_after_repro_exists(monkeypatch, tmp_path):
+    """复现测试已立 = 阶段一完成，护栏闭嘴（让位给刀口护栏管阶段二）"""
+    import debug_agent
+    from pathlib import Path
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "test_repro.py").write_text("def test_x():\n    assert True\n", encoding="utf-8")
+    g = debug_agent._repro_guardrail_factory()
+    assert g({"read_file": 99, "grep": 99}) is None
