@@ -63,6 +63,13 @@ TASKS = [
     ("r1chardj0n3s/parse", "bcf2f66197", "大小写不敏感下 am/pm 与 Zulu 转换"),
     ("r1chardj0n3s/parse", "0f6e9e5fd0", "#267 大小写不敏感月份名归一化"),
     ("r1chardj0n3s/parse", "bc1999b1eb", "#275 时区感知结果可 pickle"),
+    # 第三/四矿（Day27：#5 前置 B 攒卡库）：schedule 1 脉 + tabulate 3 脉
+    # schedule 矿 Windows 只可开采 2022-04 前的脉（之后 test_schedule.py 头部
+    # 有 time.tzset()——Windows 无此函数，整文件 import 即炸，#569/#583 弃）
+    ("dbader/schedule", "4a3b1a4916", "#506 days 正则模式错误"),
+    ("astanin/python-tabulate", "e6a24aa6e0", "#241 管道符未转义（github/pipe 格式）"),
+    ("astanin/python-tabulate", "8014ec6682", "github 表格对齐错误"),
+    ("astanin/python-tabulate", "3aa568c669", "#408 asciidoc 输出尾空白"),
 ]
 
 
@@ -184,8 +191,12 @@ def arm(repo, sha, label):
         tail = (out.strip().split("\n") or [""])[-1][:160]      # 摘要尾巴进错误——证据不许销毁
         # 引擎分诊（事故三）：pytest 没跑起来≠绿——ini 的 addopts 可要求本机
         # 没装的插件，引擎报 unrecognized arguments 退出，零 FAILED 行
-        # 曾被误判"父提交不犯这病"，六脉全冤判。no tests ran 同罪。
-        if "unrecognized arguments" in out or "ERROR: usage" in out or "no tests ran" in out:
+        # 曾被误判"父提交不犯这病"，六脉全冤判。no tests ran 同罪；
+        # collection error 同罪（Day27：schedule 矿 1 error 被 arm 误判"全绿"——
+        # bench 的 verify_one 昨天已修同款，arm 是同族调用点漏网又一例）
+        if any(sig in out for sig in ("unrecognized arguments", "ERROR: usage",
+                                      "no tests ran", "error during collection",
+                                      "ERROR: collecting")):
             shutil.rmtree(d, ignore_errors=True)
             raise RuntimeError(f"{label}：测试引擎没启动（{tail}）——环境红，禁止开炮")
         for env_sig in ("FileNotFoundError", "ModuleNotFoundError", "ImportError"):
