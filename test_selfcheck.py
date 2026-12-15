@@ -152,10 +152,13 @@ def test_env_int_bad_value_falls_back(monkeypatch):
 
 # ---------- #6 改进版：症状模式专用护栏（逼先写复现测试） ----------
 
-def test_repro_guardrail_fires_before_repro_exists(monkeypatch):
-    """读 ≥8 且 test_repro.py 不存在 → 两段式强提示（第一段含 write_file 指令）"""
+def test_repro_guardrail_fires_before_repro_exists(monkeypatch, tmp_path):
+    """读 ≥8 且 test_repro.py 不存在 → 两段式强提示（第一段含 write_file 指令）。
+    chdir 干净目录：项目根下就有哨兵 test_repro.py（早期靶场遗留），
+    不 chdir 护栏会误判"阶段一已完成"——哨兵自己先踩了这坑"""
     import debug_agent
     from pathlib import Path
+    monkeypatch.chdir(tmp_path)
     g = debug_agent._repro_guardrail_factory()
     assert g({"read_file": 7}) is None                       # 7 次未到线
     n1 = g({"read_file": 6, "grep": 3})                      # 9 次：第一段
