@@ -84,7 +84,10 @@ def symptom_mode(symptom):
 
     messages = [{"role": "system", "content": SYMPTOM_PROMPT},
                 {"role": "user", "content": f"症状：{symptom}\n请先复现，再修复。"}]
-    run_loop(messages, DEBUG_TOOLS, max_rounds=16)
+    # 护栏同样上岗（症状模式实战暴露：裸 run_loop 漫游 16 圈耗尽没写复现测试——
+    # 60k tokens 全在读源码。chat/chat_stream 双入口教训的同族复发，此处补齐）
+    run_loop(messages, DEBUG_TOOLS, max_rounds=16,
+             on_round=_round_policies(_guardrail_factory, _knife_guardrail_factory))
 
     # 终审：复现测试存在且绿 + 全量哨兵绿（外壳不采信模型自述）
     print("\n———— 外壳终审 ————")
