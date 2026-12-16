@@ -187,3 +187,10 @@ def test_repro_guardrail_accepts_tests_dir(monkeypatch, tmp_path):
     (tmp_path / "tests" / "test_repro.py").write_text("def test_x():\n    assert True\n", encoding="utf-8")
     g = debug_agent._repro_guardrail_factory()
     assert g({"read_file": 99}) is None
+
+
+def test_symptom_prompt_requires_negative_case():
+    """负例要求锁进 PROMPT（防未来改词时丢掉——#6 最后一档的回归锚）"""
+    import debug_agent
+    assert "负例" in debug_agent.SYMPTOM_PROMPT
+    assert "放宽过头" in debug_agent.SYMPTOM_PROMPT
