@@ -144,6 +144,19 @@ def _strip_addopts(d):
             print(f"    修平 {cfg}（剥离 addopts）")
 
 
+def _touched_tests(commit):
+    """修复提交触碰的测试名（测试 patch 的 hunk 上下文函数 + 新增 def test_*）。
+    指控溯源复核的基准：指控集应与它有交集——空交集 = 顺路红。"""
+    names = set()
+    for f in commit["files"]:
+        if not _is_test(f["filename"]):
+            continue
+        patch = f.get("patch") or ""
+        for m in re.finditer(r"@@ [^\n]*?def (\w+)|^\+\s*def (test\w+)", patch, re.M):
+            names.add(m.group(1) or m.group(2))
+    return names
+
+
 def arm(repo, sha, label):
     """装弹：父提交全树 + 修复提交的测试文件覆盖 + 布雷验雷（记录指控集）。
     完成标记 .prey_armed——目录存在不等于装完（网络中断会留半成品）。"""
@@ -209,6 +222,15 @@ def arm(repo, sha, label):
     if not acc:
         shutil.rmtree(d, ignore_errors=True)
         raise RuntimeError(f"{label}：装弹态全绿（{tail}）——任务无效，弃")
+    # 指控溯源（Day27 冤案：#506 的指控 test_until_time 是父提交上的 flaky 顺路红
+    # ——凌晨时段触发，与修复提交治的病（test_at_time）零交集。Agent 拿假指控
+    # 修 until 逻辑 45k tokens 打空。复核：指控 ∩ 修复提交触碰的测试，空 = 弃）
+    touched = _touched_tests(commit)
+    if touched and not any(re.search(rf"{re.escape(t)}\b", a) for a in acc for t in touched):
+        shutil.rmtree(d, ignore_errors=True)
+        raise RuntimeError(
+            f"{label}：指控顺路红（指控 {acc} 与修复提交触碰的测试 {sorted(touched)} "
+            f"零交集——父提交上的 flaky/无关红冒充指控书），任务无效，弃")
     print(f"    指控集（{len(acc)}）：{acc}")
 
     (d / ".prey_armed").write_text(

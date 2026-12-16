@@ -131,3 +131,25 @@ def test_gold_lines_calibration():
     m = {"gold_patch": "@@ -1,2 +1,3 @@\n-a\n@@ x\n+b\n+c\n--- old\n+++ new\n"}
     assert bench_run._gold_lines(m) == 3          # -a +b +c；+++/--- 头不算
     assert bench_run._gold_lines({"gold_patch": ""}) == 0     # 空 patch → 0 → 回落全局默认
+
+
+def test_touched_tests_extraction():
+    """指控溯源基准：修复提交触碰的测试名提取（hunk 上下文 def + 新增 def test_*）。
+    用 #506 真实冤案 patch 做夹具：hunk 头 def test_at_time + 新增 def test_extra"""
+    import prey_batch
+    patch_src = "@@ -481,7 +481,7 @@\n-s = 1\n+s = 2"
+    patch_test = ("@@ -225,6 +225,7 @@ def test_at_time(self):\n+        assert ...\n"
+                  "@@ -1,6 +1,7 @@\n+def test_extra():\n+    pass")
+    commit = {"files": [
+        {"filename": "schedule/__init__.py", "patch": patch_src},
+        {"filename": "test_schedule.py", "patch": patch_test},
+    ]}
+    assert prey_batch._touched_tests(commit) == {"test_at_time", "test_extra"}
+
+
+def test_touched_tests_empty_when_no_defs():
+    """patch 提取不到任何 def（import 区 hunk）→ 返回空集 → 溯源复核跳过（保守不误杀）"""
+    import prey_batch
+    commit = {"files": [{"filename": "test_x.py",
+                         "patch": "@@ -1,4 +1,5 @@\n+import os\n+x = 1"}]}
+    assert prey_batch._touched_tests(commit) == set()
