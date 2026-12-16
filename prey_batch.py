@@ -178,11 +178,16 @@ def arm(repo, sha, label):
 
     tree = api(repo, f"/git/trees/{parent}?recursive=1")
     # 全树抓取（含 README/pyproject 等非 .py）——首版只抓 .py 的代价：4 发空包弹
-    # （test_readme_examples 读 README 验证行为，文件缺失=环境性红，非病因）
+    # （test_readme_examples 读 README 验证行为，文件缺失=环境性红，非病因）。
+    # 目录级瘦身（Day28）：benchmarks/doc/.github 等与猎杀无关（pytest 只收
+    # tests/ 与指控文件、README 在根不受影响）——pathspec 实跑 100+ 文件里
+    # 死重占八成。跳目录若误伤 import，验雷的引擎分诊会判环境红禁炮兜底。
     SKIP_EXT = {".png", ".jpg", ".ico", ".gif", ".pdf", ".svg"}
+    SKIP_DIRS = {"benchmarks", "doc", "dev", ".github", "examples", "docs", ".readthedocs"}
     py_files = [t["path"] for t in tree["tree"]
                 if t["type"] == "blob" and t.get("size", 0) < 200_000
-                and Path(t["path"]).suffix.lower() not in SKIP_EXT]
+                and Path(t["path"]).suffix.lower() not in SKIP_EXT
+                and not (set(Path(t["path"]).parts[:-1]) & SKIP_DIRS)]
     for path in py_files:
         dst = d / path
         if dst.exists():
