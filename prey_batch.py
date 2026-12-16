@@ -70,6 +70,10 @@ TASKS = [
     ("astanin/python-tabulate", "e6a24aa6e0", "#241 管道符未转义（github/pipe 格式）"),
     ("astanin/python-tabulate", "8014ec6682", "github 表格对齐错误"),
     ("astanin/python-tabulate", "3aa568c669", "#408 asciidoc 输出尾空白"),
+    # 第五矿 cpburnz/python-pathspec（Day28：纯算法零依赖，2026-12 活跃修复期）
+    ("cpburnz/python-pathspec", "651ceb2b1c", "#194 bracket 表达式前导 : . = 转义"),
+    ("cpburnz/python-pathspec", "7ff6529d39", "terminal star run d/*** 需后代目录"),
+    ("cpburnz/python-pathspec", "a7478f499c", "trailing 双星反斜杠模式判无效"),
 ]
 
 
