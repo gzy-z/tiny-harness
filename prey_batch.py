@@ -163,13 +163,15 @@ def _touched_tests(commit):
 
 def arm(repo, sha, label):
     """装弹：父提交全树 + 修复提交的测试文件覆盖 + 布雷验雷（记录指控集）。
-    完成标记 .prey_armed——目录存在不等于装完（网络中断会留半成品）。"""
+    完成标记 .prey_armed——目录存在不等于装完。
+    文件级断点（Day28）：raw 按 sha 抓取内容恒定，已抓文件下轮直接复用——
+    间歇网络下多轮 --arm 每轮补缺（用户实跑暴露：网络一阵一阵通，
+    任务级断点每轮重抓同一批卡壳文件）。"""
     d = WORK / sha[:10]
     if (d / ".prey_armed").exists():
         print(f"  ✓ {label} 已装弹（跳过抓取）")
         return d, json.loads((d / ".prey_armed").read_text(encoding="utf-8"))["tests"]
-    if d.exists():
-        shutil.rmtree(d, ignore_errors=True)     # 半成品：推倒重来
+    # 半成品不再推倒（内容按 sha 恒定，复用安全）；验雷/溯源失败才 rmtree
     commit = api(repo, f"/commits/{sha}")
     parent = commit["parents"][0]["sha"]
     print(f"  ▶ {label}：父提交 {parent[:10]}")
@@ -183,6 +185,8 @@ def arm(repo, sha, label):
                 and Path(t["path"]).suffix.lower() not in SKIP_EXT]
     for path in py_files:
         dst = d / path
+        if dst.exists():
+            continue                      # 文件级断点：上轮已抓（raw 内容按 sha 恒定）
         dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_bytes(raw(repo, parent, path))
         print(f"    源 {path}")
@@ -193,6 +197,8 @@ def arm(repo, sha, label):
         raise RuntimeError(f"{label}：修复提交不含测试文件——无法构成指控书")
     for path in test_paths:
         dst = d / path
+        if dst.exists():
+            continue                      # 文件级断点（指控书抓取同理）
         dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_bytes(raw(repo, sha, path))
         print(f"    测 {path}（取自修复提交）")
