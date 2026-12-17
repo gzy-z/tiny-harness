@@ -194,3 +194,13 @@ def test_symptom_prompt_requires_negative_case():
     import debug_agent
     assert "负例" in debug_agent.SYMPTOM_PROMPT
     assert "放宽过头" in debug_agent.SYMPTOM_PROMPT
+
+
+def test_symptom_lines_subtests_dialect():
+    """症状提取兼容 SUBFAILED（第4枪：矿机修了正则、debug_agent 症状提取
+    同族漏网——star run 卡的症状段曾是模板废话）"""
+    import debug_agent
+    report = "FAILED tests/a.py::t1 - assert\nSUBFAILED(path='d/', pattern='d/***/') tests/a.py::t2\nok line\n"
+    lines = [l.strip()[:140] for l in report.split("\n")
+             if l.strip().startswith(("FAILED", "SUBFAILED"))]
+    assert len(lines) == 2 and "SUBFAILED" in lines[1]

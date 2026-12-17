@@ -474,7 +474,10 @@ def _archive_kill(target, first_report, answer):
     if not first_report or not answer:
         return
     lines = first_report.split("\n")
-    fail_lines = [l.strip() for l in lines if l.strip().startswith("FAILED")][:5]
+    # 兼容 pytest-subtests 方言（第4枪：矿机 extract_failed 修了，症状提取同族漏网
+    # ——star run 第13杀的卡症状段是模板废话，18 个 SUBFAILED 全瞎）
+    fail_lines = [l.strip()[:140] for l in lines
+                  if l.strip().startswith(("FAILED", "SUBFAILED"))][:5]
     m = re.search(r"(\w+(?:Error|Exception|Interrupt))", first_report)
     exc_name = m.group(1) if m else "TestFailure"
     symptom = "\n".join(fail_lines + [f"{exc_name}: 指控书见 FAILED 行"]) or first_report[-300:]
