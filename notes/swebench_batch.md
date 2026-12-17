@@ -25,12 +25,12 @@
 | batch-bcf2f66197 | 大小写不敏感下 am/pm 与 Zulu 转换 | 43,633 | PASS | 刀口同构：strip().upper() 归一化 am 与 Zulu（tz and vs is not None and，语义等价） |
 | batch-0f6e9e5fd0 | #267 大小写不敏感月份名归一化 | 23,652 | PASS | 刀口与人类一字不差（MONTHS_MAP[m.capitalize()]，第三例） |
 | batch-bc1999b1eb | #275 时区感知结果可 pickle | 63,293 | PASS | 刀口同构异曲：__getinitargs__ 返回(分钟,name)（缓存分钟 vs timedelta 导出） |
-| batch-e6a24aa6e0 | #241 管道符未转义（github/pipe 格式） | 53,793 | PASS | 刀口同构：同位置同转义映射 escape_map（内联 vs 上游常量，Agent 刀 +2/-2 更小 vs 上游 +14/-4） |
-| batch-8014ec6682 | github 表格对齐错误 | 47,302 | PASS | 刀口异曲同工：加 pipe 对齐线 vs 上游删格式换别名——同达 github=pipe 语义，Agent 保守不动注册表 |
+| batch-e6a24aa6e0 | #241 管道符未转义（github/pipe 格式） | 53,793 | PASS | 刀口同构：同位置同转义映射 escape_map（内联 vs 上游常量，Agent 刀更小） |
+| batch-8014ec6682 | github 表格对齐错误 | 47,302 | PASS | 刀口异曲同工：加 pipe 对齐线 vs 上游删格式换别名——同达 github=pipe 语义 |
 | batch-3aa568c669 | #408 asciidoc 输出尾空白 | 46,830 | PASS | 刀口同构窄版：主出口 rstrip 一刀 vs 上游 4 出口全堵——终审三指控全绿证一刀足够 |
-| batch-7ff6529d39 | terminal star run d/*** 需后代目录 | 48,436 | PASS | 刀口同构：同一函数 _collapse_star_runs 同一调用点（Agent 独立撞名，+6/-3 vs 上游 +6/-4） |
-| batch-a7478f499c | trailing 双星反斜杠模式判无效 | 53,270 | FAIL(8红) | FAIL 归档：fail-test 反向指控（期望抛错型）——3 调试轮×12圈全部漫游耗尽，护栏触发但推不动"方向未锁定"的漫游（护栏边界新数据点） |
+| batch-7ff6529d39 | terminal star run d/*** 需后代目录 | 48,436 | PASS | 刀口同构：同一函数 _collapse_star_runs 同一调用点（Agent 独立撞名） |
+| batch-a7478f499c | trailing 双星反斜杠模式判无效 | 50,615 | PASS | 刀口同构：同一行同一条件 **\ and i<end（fail-test 方向引导实弹首战） |
 
-**真实修复率：13/14**（含手工两杀）
+**真实修复率：14/14**（含手工两杀）
 
-> 生成时间 2026-12-17 20:04 · 判定解读由人写（数据不说话，人说话）
+> 生成时间 2026-12-17 23:00 · 判定解读由人写（数据不说话，人说话）
