@@ -200,10 +200,11 @@ def arm(repo, sha, label):
     test_paths = [f["filename"] for f in commit["files"] if _is_test(f["filename"])]
     if not test_paths:
         raise RuntimeError(f"{label}：修复提交不含测试文件——无法构成指控书")
+    # ⚠️ 测试覆盖段绝不设断点：指控书 = 修复提交版覆盖父版，内容不同——
+    # Day28 实弹翻车：父树先抓了父版 test_08，覆盖段被"已存在"跳过，
+    # 指控书没换血，三脉全绿误判无效。覆盖语义 ≠ 下载语义，无条件覆盖。
     for path in test_paths:
         dst = d / path
-        if dst.exists():
-            continue                      # 文件级断点（指控书抓取同理）
         dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_bytes(raw(repo, sha, path))
         print(f"    测 {path}（取自修复提交）")
