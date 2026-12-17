@@ -74,6 +74,15 @@ TASKS = [
     ("cpburnz/python-pathspec", "651ceb2b1c", "#194 bracket 表达式前导 : . = 转义"),
     ("cpburnz/python-pathspec", "7ff6529d39", "terminal star run d/*** 需后代目录"),
     ("cpburnz/python-pathspec", "a7478f499c", "trailing 双星反斜杠模式判无效"),
+    # 第六矿 python-humanize/humanize（Day29：纯算法+活跃修复期；提交史 100 条
+    # 大半是 i18n/.po 翻译提交不符合配方，淘出 5 条"源码+测试"双文件脉）。
+    # 823ad6096e 上游还有一版 7574e0cc37（metric SI 前缀进位）是它的姊妹脉，
+    # 已存 c_ca892b368a/c_e46732ed23 作备胎（arm 判无效时替补）。
+    ("python-humanize/humanize", "318888db38", "#479 远未来日期 OverflowError"),
+    ("python-humanize/humanize", "392aef707c", "#295 naturaldelta 截断不四舍五入"),
+    ("python-humanize/humanize", "984526c024", "#392 intcomma 大整数溢出"),
+    ("python-humanize/humanize", "08cf2c3026", "#354 fractional 退化为 0/1 输出"),
+    ("python-humanize/humanize", "823ad6096e", "#329 naturalsize 单位边界舍入进位"),
 ]
 
 
@@ -368,6 +377,12 @@ def main():
             print(f"  ⏭️ {label} 未装弹，跳过杀")
             continue
         if mode == "--arm":
+            continue
+        # 战果保护（Day28 事故：typo 误入全流程模式 --kil，10 个已杀任务被 0-token
+        # 重杀——零子弹成本（第 0 轮自检早退）但 state 的 token 经济学数据被覆写为
+        # None。全流程模式对已杀任务直接跳过重杀；显式 --kill 本就不收已杀）
+        if isinstance(st.get(tid), dict) and st[tid].get("stage", "").startswith("killed:"):
+            print(f"  ⏭️ {label} 已杀（历史战果受保护），不重杀")
             continue
         d = WORK / tid
         res = hunt(d, st[tid]["tests"], label)
