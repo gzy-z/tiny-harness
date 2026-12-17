@@ -153,3 +153,12 @@ def test_touched_tests_empty_when_no_defs():
     commit = {"files": [{"filename": "test_x.py",
                          "patch": "@@ -1,4 +1,5 @@\n+import os\n+x = 1"}]}
     assert prey_batch._touched_tests(commit) == set()
+
+
+def test_extract_failed_subtests_format():
+    """pytest-subtests 的 SUBFAILED 格式（pathspec 实测——标准正则抓空曾致三脉冤案）"""
+    import prey_batch
+    out = "FAILED tests/test_06.py::test_a - assert\nSUBFAILED(path='d/', pattern='d/***/') tests/test_06.py::test_c\n"
+    assert set(prey_batch.extract_failed(out)) == {
+        "tests/test_06.py::test_a", "tests/test_06.py::test_c"}
+    assert prey_batch.extract_failed("3 passed in 0.1s") == []

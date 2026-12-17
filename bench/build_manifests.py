@@ -14,7 +14,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent      # tiny-harness
+ROOT = Path(__file__).resolve().parent.parent
+import sys
+sys.path.insert(0, str(ROOT))
+from prey_batch import extract_failed  # noqa: E402      # tiny-harness
 BENCH = ROOT / "bench"
 PREY = Path(r"E:\桌面\AI\prey_batch")             # 矿仓（装弹记录 + API 存档）
 
@@ -86,7 +89,7 @@ def derive_accusations(repo_dir, test_file):
     r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-o", "addopts=",
                         "-p", "no:cacheprovider", test_file],
                        cwd=repo_dir, text=True, capture_output=True, env=env)
-    return re.findall(r"FAILED (\S+)", r.stdout or "")
+    return extract_failed(r.stdout or "")
 
 
 def main():

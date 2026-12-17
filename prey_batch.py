@@ -148,6 +148,16 @@ def _strip_addopts(d):
             print(f"    修平 {cfg}（剥离 addopts）")
 
 
+def extract_failed(out):
+    """从 pytest 输出提取失败测试 id（全仓唯一正源，6 个调用点共享）。
+    两种格式（pathspec 实测补的第二种——SUBFAILED 不匹配标准正则曾致三脉冤案）：
+    FAILED tests/x.py::t                —— 标准 pytest
+    SUBFAILED(path=...) tests/x.py::t   —— pytest-subtests 插件（subtest 失败）"""
+    ids = re.findall(r"FAILED (\S+)", out)
+    ids += re.findall(r"SUBFAILED\([^)]*\) (\S+)", out)
+    return ids
+
+
 def _touched_tests(commit):
     """修复提交触碰的测试名（测试 patch 的 hunk 上下文函数 + 新增 def test_*）。
     指控溯源复核的基准：指控集应与它有交集——空交集 = 顺路红。"""
@@ -234,7 +244,7 @@ def arm(repo, sha, label):
                 raise RuntimeError(
                     f"{label}：装弹残缺（{env_sig}——测试因缺文件/缺依赖而红，非病因），"
                     f"禁止开炮。检查抓取清单或依赖")
-        acc += re.findall(r"FAILED (\S+)", out)
+        acc += extract_failed(out)
     if not acc:
         shutil.rmtree(d, ignore_errors=True)
         raise RuntimeError(f"{label}：装弹态全绿（{tail}）——任务无效，弃")
@@ -280,7 +290,7 @@ def hunt(d, test_paths, label):
     v = subprocess.run([PY, "-m", "pytest", "-q", "-o", "addopts=", target], cwd=d, text=True,
                        capture_output=True, encoding="utf-8", errors="replace", env=env)
     vout = v.stdout or ""
-    failed = re.findall(r"FAILED (\S+)", vout)
+    failed = extract_failed(vout)
     n_pass = len(re.findall(r"passed", vout))
     verdict = "PASS" if ("failed" not in vout and n_pass > 0) else f"FAIL({len(failed)}红)"
     diff = subprocess.run(["git", "diff", "--stat"], cwd=d, text=True,

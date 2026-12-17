@@ -28,7 +28,8 @@ WORK = BENCH / ".work"
 REPORT = ROOT / "notes" / "bench_static.md"          # 复验战报（方差史）
 REPORT_VERIFY = ROOT / "notes" / "bench_verify.md"   # 体检报告——分家（自测抓的互踩：共用一个文件时 --verify 会顶掉复验史）
 PY = sys.executable
-sys.path.insert(0, str(ROOT))    # bench/ 子目录跑——根入 path 才能借 prey_batch（顶层一次，函数重写带不走）
+sys.path.insert(0, str(ROOT))
+from prey_batch import extract_failed  # noqa: E402    # bench/ 子目录跑——根入 path 才能借 prey_batch（顶层一次，函数重写带不走）
 
 
 def discover():
@@ -62,7 +63,7 @@ def verify_one(tid, manifest):
                        "error during collection", "ERROR: collecting")
         if any(sig in out for sig in ENGINE_DEAD):
             return "BROKEN", "引擎没启动（环境红）"
-        cur_failed |= set(re.findall(r"FAILED (\S+)", out))
+        cur_failed |= set(extract_failed(out))
     expect = set(manifest["accusations"])
     if not cur_failed:
         return "BROKEN", "快照全绿（雷没了）"
@@ -125,7 +126,7 @@ def run_one(tid, manifest):
         v = subprocess.run([PY, "-m", "pytest", "-q", "-o", "addopts=",
                             "-o", "python_files=test*.py"], cwd=d, text=True,
                            capture_output=True, encoding="utf-8", errors="replace")
-        full_failed = re.findall(r"FAILED (\S+)", v.stdout or "")
+        full_failed = extract_failed(v.stdout or "")
         verdict, collateral = _collateral_verdict(res["verdict"], full_failed, baseline)
         if verdict != res["verdict"]:
             print(f"    全量终审：{verdict} —— 误伤 {collateral[:3]}")

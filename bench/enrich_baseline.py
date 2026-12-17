@@ -13,6 +13,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+import sys
+sys.path.insert(0, str(ROOT))
+from prey_batch import extract_failed  # noqa: E402
 BENCH = ROOT / "bench"
 PY = sys.executable
 
@@ -28,7 +31,7 @@ def main():
                             "-o", "python_files=test*.py", "-p", "no:cacheprovider"],
                            cwd=repo, text=True, capture_output=True, env=env)
         out = r.stdout or ""
-        failed = re.findall(r"FAILED (\S+)", out)
+        failed = extract_failed(out)
         if "unrecognized arguments" in out or "error during collection" in out:
             print(f"⛔ {tj.parent.name}：全量基线跑不动（引擎红）——跳过，不写基线")
             continue
