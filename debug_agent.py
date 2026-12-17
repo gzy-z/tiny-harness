@@ -449,8 +449,16 @@ def main():
             first_report = report
         print(f"\n———— 调试第 {i + 1} 轮：失败报告喂给 Agent ————")
         print(report[-400:])
+        # fail-test 方言引导（Day29：双星反斜杠验尸——指控是"期望抛错而没抛"的
+        # 反向任务，Agent 3 轮×12 圈漫游找不到方向——护栏推不动方向未锁定的漫游。
+        # 检测指控测试名特征，附方向提示：这不是"返回值错了"，是"该拒绝的没拒绝"）
+        hint = ""
+        if re.search(r"(?:FAILED|SUBFAILED)\S*\s*\S*::(?:\w+::)?test_\w*(fail|invalid|error|reject|bad)\w*",
+                     report, re.I):
+            hint = ("\n【方向提示】指控测试名暗示这是 fail-test 型：期望源码对**非法输入抛异常/报错**"
+                    "（『应该拒绝而没拒绝』）。修法方向可能是加校验让它抛错，而不是修返回值。")
         messages.append({"role": "user", "content":
-                         f"pytest 输出如下，请定位修复，并调用 run_tests 验证：\n\n{report[-2500:]}"})
+                         f"pytest 输出如下，请定位修复，并调用 run_tests 验证：\n\n{report[-2500:]}{hint}"})
         answer = run_loop(messages, DEBUG_TOOLS, max_rounds=12,
                           on_round=_round_policies(_guardrail_factory,
                                                    _knife_guardrail_factory))
