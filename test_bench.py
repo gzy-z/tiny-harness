@@ -162,3 +162,24 @@ def test_extract_failed_subtests_format():
     assert set(prey_batch.extract_failed(out)) == {
         "tests/test_06.py::test_a", "tests/test_06.py::test_c"}
     assert prey_batch.extract_failed("3 passed in 0.1s") == []
+
+
+def test_task_env_src_layout_injection(tmp_path):
+    """Day29 事故哨兵：humanize 矿三脉 collection error 的第二层病因——src 布局
+    库的包在 <任务>/src 下，`python -m pytest` 的 cwd 进 sys.path 也够不着。
+    _task_env 必须把 PYTHONPATH 指过去；平铺布局（无 src/）零注入不扰旧矿。"""
+    import prey_batch
+    src_repo = tmp_path / "h479"
+    (src_repo / "src" / "humanize").mkdir(parents=True)
+    env = prey_batch._task_env(src_repo)
+    assert env["PYTHONPATH"] == str(src_repo / "src")
+    assert env["PYTHONIOENCODING"] == "utf-8"          # 输出端编码疫苗保留
+    assert "PYTHONDONTWRITEBYTECODE" not in env        # 默认不锁字节码
+
+    flat_repo = tmp_path / "parse227"                  # 前四矿平铺布局
+    flat_repo.mkdir()
+    env_flat = prey_batch._task_env(flat_repo)
+    assert "PYTHONPATH" not in env_flat                # 无 src → 零注入
+
+    env_lock = prey_batch._task_env(flat_repo, bytecode_lock=True)
+    assert env_lock["PYTHONDONTWRITEBYTECODE"] == "1"  # bench 快照零污染锁

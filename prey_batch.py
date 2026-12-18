@@ -157,6 +157,21 @@ def _strip_addopts(d):
             print(f"    修平 {cfg}（剥离 addopts）")
 
 
+def _task_env(d, bytecode_lock=False):
+    """任务级 subprocess 环境（一处正源，矿机两处 + bench 四处全引用）。
+    Day29 诊断（humanize 矿三脉 collection error 分两层）：src 布局库的包在
+    <任务>/src 下，`python -m pytest` 的 cwd 进 sys.path 也够不着——PYTHONPATH
+    指过去才可导入；目录不存在则 Python 静默忽略，前四矿平铺布局零影响。
+    另一层是测试依赖税（freezegun）——已手动装 venv，分诊闸兜底漏装场景。"""
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    src = Path(d) / "src"
+    if src.is_dir():
+        env["PYTHONPATH"] = str(src)
+    if bytecode_lock:
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+    return env
+
+
 def extract_failed(out):
     """从 pytest 输出提取失败测试 id（全仓唯一正源，6 个调用点共享）。
     两种格式（pathspec 实测补的第二种——SUBFAILED 不匹配标准正则曾致三脉冤案）：
@@ -234,7 +249,8 @@ def arm(repo, sha, label):
     acc = []
     for t in test_paths:
         r = subprocess.run([PY, "-m", "pytest", "-q", "-o", "addopts=", t], cwd=d, text=True,
-                           capture_output=True, encoding="utf-8", errors="replace")
+                           capture_output=True, encoding="utf-8", errors="replace",
+                           env=_task_env(d))
         out = r.stdout or ""
         tail = (out.strip().split("\n") or [""])[-1][:160]      # 摘要尾巴进错误——证据不许销毁
         # 引擎分诊（事故三）：pytest 没跑起来≠绿——ini 的 addopts 可要求本机
@@ -283,7 +299,7 @@ def hunt(d, test_paths, label):
     全程输出落盘 hunt.log——猎杀过程不许只活在内存里（parse-227 复验翻车
     43k tokens 无改动，事后想验尸连现场都没有，和六天悬案同病）。"""
     target = test_paths[0]                    # 指控书第一个文件即猎杀目标
-    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    env = _task_env(d)                        # src 布局注入 + 输出端编码疫苗（Day29）
     print(f"  ▶ 开枪 {label}（目标 {target}）")
     r = subprocess.run([PY, str(DEBUG_AGENT), target], cwd=d, text=True,
                        capture_output=True, encoding="utf-8", errors="replace",

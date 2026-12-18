@@ -24,7 +24,8 @@ def main():
     for tj in sorted((BENCH / "tasks").glob("*/task.json")):
         manifest = json.loads(tj.read_text(encoding="utf-8"))
         repo = tj.parent / "repo"
-        env = {**__import__("os").environ, "PYTHONDONTWRITEBYTECODE": "1"}
+        from prey_batch import _task_env
+        env = _task_env(repo, bytecode_lock=True)     # src 布局注入（Day29 同族补漏）
         # python_files 放宽到 test*.py：slugify 老脉的指控书叫 test.py（无下划线），
         # pytest 默认收集规则不认——显式传文件能跑，全量口径一开就漏收（基线富集当场抓的雷）
         r = subprocess.run([PY, "-m", "pytest", "-q", "-o", "addopts=",

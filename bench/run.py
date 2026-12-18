@@ -49,7 +49,8 @@ def verify_one(tid, manifest):
     数据集烂掉的两种死法：指控测试变绿（雷被修掉了=任务失效）/
     指控集对不上（快照漂移）。红得对不对和红不红一样重要（空包弹家族教训）。"""
     repo = BENCH / "tasks" / tid / "repo"
-    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    from prey_batch import _task_env
+    env = _task_env(repo, bytecode_lock=True)          # src 布局注入（Day29）+ 零污染锁
     cur_failed = set()
     for t in manifest["tests"]:
         r = subprocess.run([PY, "-m", "pytest", "-q", "-o", "addopts=",
@@ -104,7 +105,7 @@ def run_one(tid, manifest):
     目录带时间戳唯一化——Windows 句柄残留会让 rmtree 静默失败（ignore_errors 吞错），
     固定目录名下一轮 copytree 直接撞车（首轮回放摔的那一跤）。
     hunt 终审只查指控文件；全量终审补第二只眼：全量红集 ⊆ 装弹基线才放行 PASS。"""
-    from prey_batch import hunt          # 组合根复用：同一把猎刀，不重铸（path 修正已置模块顶层）
+    from prey_batch import hunt, _task_env  # 组合根复用：同一把猎刀，不重铸（path 修正已置模块顶层）
     src = BENCH / "tasks" / tid / "repo"
     WORK.mkdir(exist_ok=True)
     d = WORK / f"{tid}_{time.strftime('%H%M%S')}"     # 每轮唯一目录，残留不再撞车
@@ -125,7 +126,8 @@ def run_one(tid, manifest):
     if baseline is not None:
         v = subprocess.run([PY, "-m", "pytest", "-q", "-o", "addopts=",
                             "-o", "python_files=test*.py"], cwd=d, text=True,
-                           capture_output=True, encoding="utf-8", errors="replace")
+                           capture_output=True, encoding="utf-8", errors="replace",
+                           env=_task_env(d))            # src 布局注入（Day29 同族补漏）
         full_failed = extract_failed(v.stdout or "")
         verdict, collateral = _collateral_verdict(res["verdict"], full_failed, baseline)
         if verdict != res["verdict"]:

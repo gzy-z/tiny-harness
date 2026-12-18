@@ -85,7 +85,8 @@ def gold_patch(api_file):
 
 def derive_accusations(repo_dir, test_file):
     """现场跑指控书提取 FAILED 行（slugify 没存装弹记录，快照现场重新验雷）"""
-    env = {**__import__("os").environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    from prey_batch import _task_env
+    env = _task_env(repo_dir, bytecode_lock=True)     # src 布局注入（Day29 同族补漏）
     r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-o", "addopts=",
                         "-p", "no:cacheprovider", test_file],
                        cwd=repo_dir, text=True, capture_output=True, env=env)
