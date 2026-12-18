@@ -183,3 +183,27 @@ def test_task_env_src_layout_injection(tmp_path):
 
     env_lock = prey_batch._task_env(flat_repo, bytecode_lock=True)
     assert env_lock["PYTHONDONTWRITEBYTECODE"] == "1"  # bench 快照零污染锁
+
+
+def test_patch_generated_versions(tmp_path):
+    """Day29 第三层病因哨兵：_version.py 是构建产物不在 git 树（humanize 的
+    __init__ from ._version import 在父树必炸）。引用了而缺文件 → 补占位；
+    已存在/未引用 → 幂等不碰。前四矿无此物零影响。"""
+    import prey_batch
+    pkg = tmp_path / "src" / "humanize"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text(
+        'from ._version import __version__\nprint(__version__)\n', encoding="utf-8")
+    prey_batch._patch_generated_versions(tmp_path)
+    assert (pkg / "_version.py").read_text(encoding="utf-8").startswith(
+        '__version__ = "0.0.0"')
+    # 幂等：已有 _version.py 不覆写
+    (pkg / "_version.py").write_text('__version__ = "1.2.3"\n', encoding="utf-8")
+    prey_batch._patch_generated_versions(tmp_path)
+    assert (pkg / "_version.py").read_text(encoding="utf-8") == '__version__ = "1.2.3"\n'
+    # 未引用 _version 的包零动作
+    other = tmp_path / "src" / "parse"
+    other.mkdir()
+    (other / "__init__.py").write_text("x = 1\n", encoding="utf-8")
+    prey_batch._patch_generated_versions(tmp_path)
+    assert not (other / "_version.py").exists()

@@ -172,6 +172,28 @@ def _task_env(d, bytecode_lock=False):
     return env
 
 
+def _patch_generated_versions(d):
+    """构建生成物补全（Day29 第三层病因）：_version.py 是 setuptools-scm/hatch
+    的构建产物**不在 git 树**，按树下载永远缺它——humanize 的 __init__.py
+    `from ._version import __version__` 在源码树上必炸（1 error during collection）。
+    引用了而文件缺失 → 写占位 0.0.0（版本值不进测试判定，前四矿无此物零影响）。
+    在验雷前调用：补的文件进初始 commit，不算 Agent 刀口。幂等可重入。"""
+    for init in Path(d).rglob("__init__.py"):
+        pkg = init.parent
+        if "__pycache__" in pkg.name or "site-packages" in str(pkg):
+            continue
+        try:
+            text = init.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if "_version" not in text or (pkg / "_version.py").exists():
+            continue
+        (pkg / "_version.py").write_text(
+            '__version__ = "0.0.0"  # 矿机补生成（构建产物不在 git 树）\n',
+            encoding="utf-8")
+        print(f"    补构建生成物 {pkg.name}/_version.py（占位 0.0.0）")
+
+
 def extract_failed(out):
     """从 pytest 输出提取失败测试 id（全仓唯一正源，6 个调用点共享）。
     两种格式（pathspec 实测补的第二种——SUBFAILED 不匹配标准正则曾致三脉冤案）：
@@ -244,6 +266,7 @@ def arm(repo, sha, label):
         print(f"    测 {path}（取自修复提交）")
 
     (d / ".gitignore").write_text("__pycache__/\n", encoding="utf-8")
+    _patch_generated_versions(d)       # 第三层病因先补（Day29）——补的文件进初始 commit
     # 布雷即验雷：装弹态必须红，且红必须是"病因红"——缺文件/缺依赖的环境红
     # 禁止开炮（首版教训：环境红混进指控集 → Agent 无病可修，4 发空包弹）
     acc = []
