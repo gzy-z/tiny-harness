@@ -1,4 +1,4 @@
-# 真实开源修复率（SWE-bench 配方·双矿：python-slugify + parse）
+# 真实开源修复率（SWE-bench 配方·六矿：slugify + parse + schedule + tabulate + pathspec + humanize）
 
 预注册判定：PASS = 装弹指控集全部转绿且无新失败（外壳终审亲测，不采信 Agent 自述）
 每杀独立子进程（编辑准入疫苗每杀重置）；指控集与刀口全记录备查。
@@ -30,7 +30,12 @@
 | batch-3aa568c669 | #408 asciidoc 输出尾空白 | 46,830 | PASS | 刀口同构窄版：主出口 rstrip 一刀 vs 上游 4 出口全堵——终审三指控全绿证一刀足够 |
 | batch-7ff6529d39 | terminal star run d/*** 需后代目录 | 48,436 | PASS | 刀口同构：同一函数 _collapse_star_runs 同一调用点（Agent 独立撞名） |
 | batch-a7478f499c | trailing 双星反斜杠模式判无效 | 50,615 | PASS | 刀口同构：同一行同一条件 **\ and i<end（fail-test 方向引导实弹首战） |
+| batch-318888db38 | #479 远未来日期 OverflowError | 17,501 | PASS | 刀口同构：负 delta 分支折叠单 return（-delta vs 上游 abs(delta)，数学等价）；负分支单改不碰正分支 |
+| batch-392aef707c | #295 naturaldelta 截断不四舍五入 | 50,843 | PASS | 刀口同构：四舍五入的等价实现（num_months≥6 进位补年 vs 上游 round(days/365) 单行重算） |
+| batch-984526c024 | #392 intcomma 大整数溢出 | 28,499 | PASS | 刀口同构级高：同一个 isinstance(value, int) 判定同位置（if 包裹 vs 上游 elif 接力，一字之差的结构变体） |
+| batch-08cf2c3026 | #354 fractional 退化为 0/1 输出 | 33,942 | PASS | 刀口与人类一字不差（`if denominator == 1` + `whole_number + numerator` 同两行；上游多注释少本质）——第六例字不差 |
+| batch-823ad6096e | #329 naturalsize 单位边界舍入进位 | 44,640 | PASS | 刀口准字不差：同一进位条件同一行（差一个 abs() 负值边界包裹——指控集无负数场景，终审 6 指控全绿） |
 
-**真实修复率：14/14**（含手工两杀）
+**真实修复率：19/19**（含手工两杀）
 
-> 生成时间 2026-12-17 23:00 · 判定解读由人写（数据不说话，人说话）
+> 生成时间 2026-12-19 02:49 · 判定解读由人写（数据不说话，人说话）
