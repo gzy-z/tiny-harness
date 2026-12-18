@@ -204,16 +204,72 @@ def extract_failed(out):
     return ids
 
 
-def _touched_tests(commit):
-    """修复提交触碰的测试名（测试 patch 的 hunk 上下文函数 + 新增 def test_*）。
-    指控溯源复核的基准：指控集应与它有交集——空交集 = 顺路红。"""
+def _owner_functions(parent_text):
+    """父版测试文件的 行号→函数名 映射（AST 语法级归属，含装饰器行域）。
+    加 case 型 patch 的 case 塞在 @parametrize([...]) 装饰器表达式里——
+    v1 的 hunk 上下文 def 是 git heuristic 显示的邻居函数（错位），暴力
+    上/下扫也会穿装饰器到邻居。只有 AST 的函数行域（装饰器起点到函数体
+    终点）能把表内行号归属到正确的函数。SyntaxError 退空表走 v1。"""
+    import ast
+    owners = {}
+    try:
+        tree = ast.parse(parent_text)
+    except SyntaxError:
+        return owners
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            start = node.lineno
+            if node.decorator_list:
+                start = min(start, min(d.lineno for d in node.decorator_list))
+            for ln in range(start, node.end_lineno + 1):
+                owners[ln] = node.name
+    return owners
+
+
+def _touched_tests(commit, parent_texts=None):
+    """修复提交触碰的测试名——指控溯源复核的基准：指控集应与它有交集，空 = 顺路红。
+    v1：hunk 上下文 def + 新增 def（git heuristic 显示的 def 常是 hunk 邻居——
+    Day29 #479/#295 双冤案：case 进 test_naturaltime 的装饰器表，上下文显示
+    test_naturaldelta_too_large_value_raises，溯源闸错杀两脉）。
+    v2：有父版全文时按 AST 行域归属（含装饰器——参数化 case 的真函数），
+    并入 v1 退路（宽松并集：#506 防线靠指控名不在并集，依然拦截）。"""
     names = set()
+    parent_texts = parent_texts or {}
     for f in commit["files"]:
         if not _is_test(f["filename"]):
             continue
         patch = f.get("patch") or ""
-        for m in re.finditer(r"@@ [^\n]*?def (\w+)|^\+\s*def (test\w+)", patch, re.M):
-            names.add(m.group(1) or m.group(2))
+        owners = _owner_functions(parent_texts[f["filename"]]) \
+            if f["filename"] in parent_texts else {}
+        in_hunk, old_lineno = False, 0
+        for ln in patch.splitlines():
+            hm = re.match(r"@@ -(\d+)", ln)
+            if hm:
+                in_hunk = True
+                old_lineno = int(hm.group(1)) - 1
+                cm = re.search(r"def (\w+)\s*\(", ln)     # v1：上下文 def（退路）
+                if cm:
+                    names.add(cm.group(1))
+                continue
+            if not in_hunk:
+                continue                                   # diff 文件头（---/+++/index）
+            if ln.startswith("+"):
+                dm = re.match(r"\+\s*(?:async\s+)?def (\w+)\s*\(", ln)  # v1：新增 def
+                if dm:
+                    names.add(dm.group(1))
+                elif owners:
+                    # v2：+ 行插入点 = 旧行 old_lineno 之后 → 取下一行归属
+                    #（表头 case 的上一行是邻居尾行，下一行才是装饰器行）
+                    name = owners.get(old_lineno + 1) or owners.get(old_lineno)
+                    if name:
+                        names.add(name)
+            elif ln.startswith("-"):
+                name = owners.get(old_lineno + 1)          # 删除行自身归属
+                if name:
+                    names.add(name)
+                old_lineno += 1
+            else:
+                old_lineno += 1                            # 上下文行
     return names
 
 
@@ -259,9 +315,16 @@ def arm(repo, sha, label):
     # ⚠️ 测试覆盖段绝不设断点：指控书 = 修复提交版覆盖父版，内容不同——
     # Day28 实弹翻车：父树先抓了父版 test_08，覆盖段被"已存在"跳过，
     # 指控书没换血，三脉全绿误判无效。覆盖语义 ≠ 下载语义，无条件覆盖。
+    # 覆盖前把父版存档（.prey_parent_tests/）——溯源 v2 的行号定位基准：
+    # 首跑 dst 是父树刚下的父版；断点重跑存档已在（幂等）。修复提交新建
+    # 的测试文件无父版 → 不存档，溯源退 v1。
     for path in test_paths:
         dst = d / path
         dst.parent.mkdir(parents=True, exist_ok=True)
+        arc = d / ".prey_parent_tests" / path
+        if not arc.exists() and dst.exists():
+            arc.parent.mkdir(parents=True, exist_ok=True)
+            arc.write_bytes(dst.read_bytes())
         dst.write_bytes(raw(repo, sha, path))
         print(f"    测 {path}（取自修复提交）")
 
@@ -299,7 +362,12 @@ def arm(repo, sha, label):
     # 指控溯源（Day27 冤案：#506 的指控 test_until_time 是父提交上的 flaky 顺路红
     # ——凌晨时段触发，与修复提交治的病（test_at_time）零交集。Agent 拿假指控
     # 修 until 逻辑 45k tokens 打空。复核：指控 ∩ 修复提交触碰的测试，空 = 弃）
-    touched = _touched_tests(commit)
+    parent_texts = {}
+    for path in test_paths:
+        arc = d / ".prey_parent_tests" / path
+        if arc.exists():
+            parent_texts[path] = arc.read_text(encoding="utf-8", errors="replace")
+    touched = _touched_tests(commit, parent_texts)
     if touched and not any(re.search(rf"{re.escape(t)}\b", a) for a in acc for t in touched):
         shutil.rmtree(d, ignore_errors=True)
         raise RuntimeError(

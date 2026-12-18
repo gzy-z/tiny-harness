@@ -207,3 +207,77 @@ def test_patch_generated_versions(tmp_path):
     (other / "__init__.py").write_text("x = 1\n", encoding="utf-8")
     prey_batch._patch_generated_versions(tmp_path)
     assert not (other / "_version.py").exists()
+
+
+# Day29 #479 真实冤案形态（缩微版）：case 塞在 @parametrize 装饰器表尾，
+# hunk 上下文 def 显示下方邻居 test_naturaldelta_too_large_value_raises
+# ——v1 提取邻居名，指控 test_naturaltime[...] 溯源零交集被错杀。
+PARENT_479 = (
+    '@pytest.mark.parametrize(\n'
+    '    "test_input, expected",\n'
+    '    [\n'
+    '        (NOW, "now"),\n'
+    '        (NOW - 1, "a second ago"),\n'
+    '    ],\n'
+    ')\n'
+    'def test_naturaltime(test_input, expected):\n'
+    '    pass\n'
+    '\n'
+    '\n'
+    'def test_naturaldelta_too_large_value_raises():\n'
+    '    pass\n'
+)
+PATCH_479 = (
+    "@@ -1,6 +1,7 @@ def test_naturaldelta_too_large_value_raises():\n"
+    " @pytest.mark.parametrize(\n"
+    ' "test_input, expected",\n'
+    " [\n"
+    '     (NOW, "now"),\n'
+    '+        (dt.datetime(9999, 12, 31), "7,995 years from now"),\n'
+    " ],\n"
+    " )\n"
+    " def test_naturaltime(test_input, expected):\n"
+)
+
+
+def test_touched_tests_v2_parametrized_case():
+    """v2 冤案平反：加 case 型 patch + 父版全文 → AST 行域归属（含装饰器）
+    必须提取 case 的真函数 test_naturaltime；v1 邻居名也在（退路并集，宽松侧）"""
+    import prey_batch
+    commit = {"files": [{"filename": "tests/test_time.py", "patch": PATCH_479}]}
+    t = prey_batch._touched_tests(commit, {"tests/test_time.py": PARENT_479})
+    assert "test_naturaltime" in t                    # v2 真函数（平反关键）
+    assert "test_naturaldelta_too_large_value_raises" in t   # v1 退路并集
+    # 指控命中复核（arm 同款判定）
+    import re
+    acc = "tests/test_time.py::test_naturaltime[test_input2-7,995 years from now]"
+    assert any(re.search(rf"{re.escape(x)}\b", acc) for x in t)
+
+
+def test_touched_tests_v2_no_parent_falls_back_v1():
+    """无父版全文 → 退 v1（上下文 def + 新增 def）——#506 冤案防线保持：
+    指控 test_until_time 与 v1 提取的 test_at_time 零交集，依然拦截"""
+    import prey_batch
+    patch_506 = ("@@ -225,6 +225,7 @@ def test_at_time(self):\n"
+                 "         assert ...\n"
+                 "@@ -1,6 +1,7 @@\n"
+                 "+def test_extra():\n"
+                 "+    pass")
+    commit = {"files": [{"filename": "test_schedule.py", "patch": patch_506}]}
+    t = prey_batch._touched_tests(commit)             # 不传 parent_texts
+    assert t == {"test_at_time", "test_extra"}
+    import re
+    acc = "test_schedule.py::test_until_time"
+    assert not any(re.search(rf"{re.escape(x)}\b", acc) for x in t)   # 防线 ✓
+
+
+def test_touched_tests_v2_body_edit_uses_own_line():
+    """函数体内修改（非装饰器表）：+ 行 AST 归属到所在函数本体"""
+    import prey_batch
+    parent = ("def test_at_time():\n"
+              "    s = 1\n"
+              "    return s\n")
+    patch = "@@ -1,3 +1,3 @@\n def test_at_time():\n-    s = 1\n+    s = 2\n     return s\n"
+    commit = {"files": [{"filename": "test_schedule.py", "patch": patch}]}
+    t = prey_batch._touched_tests(commit, {"test_schedule.py": parent})
+    assert "test_at_time" in t
