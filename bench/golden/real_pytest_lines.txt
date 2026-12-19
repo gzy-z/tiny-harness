@@ -1,0 +1,12 @@
+SUBFAILED(path='a/', pattern='a/**/***/') tests\test_06_gitignore.py::GitIgnoreSpecIssue137Test::test_c
+SUBFAILED(path='a/top.txt', pattern='a/**/***/') tests\test_06_gitignore.py::GitIgnoreSpecIssue137Test::test_c
+SUBFAILED(path='a/', pattern='a/**/***/') tests\test_06_gitignore.py::GitIgnoreSpecIssue137Test::test_c
+SUBFAILED(path='a/', pattern='a/**/***/') tests\test_06_gitignore.py::GitIgnoreSpecIssue137Test::test_c
+FAILED test\test_output.py::test_simple_headerless_with_sep_line_with_padding_in_tablefmt
+FAILED test\test_output.py::test_github - AssertionError
+FAILED test\test_output.py::test_github_multiline - AssertionError
+FAILED test\test_output.py::test_github_with_colalign - AssertionError
+FAILED tests/test_time.py::test_naturaltime[test_input29-7,995 years from now]
+FAILED tests/test_time.py::test_naturaltime[test_input30-2,192 years from now]
+FAILED tests/test_time.py::test_precisedelta_multiple_units[val13-seconds-2,191 years, 9 months and 10 days]
+FAILED tests/test_time.py::test_naturaltime[test_input29-7,995 years from now]

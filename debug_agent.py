@@ -291,10 +291,25 @@ def run_pytest(target):
 
 def is_green(report):
     low = report.lower()
+    # 空报告不是绿（金标准 Day30 第四雷）：stdout+stderr 全空 = 管道断裂/
+    # 超时哑火——正常跑 pytest 至少有摘要行。fail-closed
+    if not low.strip():
+        return False
     # 空收集不是绿："no tests ran" 意味着什么都没验证
     if "no tests ran" in low:
         return False
-    return "failed" not in report and "error" not in low
+    # 状态行形态匹配（金标准 Day30 第五雷：裸子串 "failed" 查原文会漏大写
+    # FAILED 行——大小写不对称，实战靠 -q 摘要的小写计数巧合兜底；统一
+    # lower 裸查又会被 fail/error 命名的 PASSED 行误伤。治两风险的唯一
+    # 出路：只认计数/行首形态，不认裸子串）
+    if re.search(r"(?m)^\s*(sub)?failed\b", low):                 # FAILED/SUBFAILED 行首
+        return False
+    if re.search(r"\b\d+ (sub)?failed\b", low):                   # 摘要计数 "N failed"
+        return False
+    if re.search(r"\b\d+ errors?\b", low) or "error during collection" in low \
+            or "unrecognized arguments" in low or "error:" in low:
+        return False
+    return True
 
 
 # ---------- 下刀时机护栏（E菜：处方治"往哪修"，护栏治"何时动手"）----------
