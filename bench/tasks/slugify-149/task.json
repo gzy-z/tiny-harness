@@ -13,7 +13,7 @@
  "gold_patch": "@@ -5,4 +5,4 @@\n __url__ = 'https://github.com/un33k/python-slugify'\n __license__ = 'MIT'\n __copyright__ = 'Copyright 2022 Val Neekman @ Neekware Inc.'\n-__version__ = '8.0.3'\n+__version__ = '8.0.4'\n@@ -9,7 +9,6 @@ def add_uppercase_char(char_list: list[tuple[str, str]]) -> list[tuple[str, str]\n         upper_dict = char.upper(), xlate.capitalize()\n         if upper_dict not in char_list and char != upper_dict[0]:\n             char_list.insert(0, upper_dict)\n-        return char_list\n     return char_list\n \n ",
  "knife_note": "刀口与人类一字不差（同一行同一刀）",
  "exported_from": "E:\\桌面\\AI\\prey_batch\\243354893e @ 0e7ec05",
- "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿 9/9 之后）",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）",
  "baseline_full": [
   "test.py::TestSlugify::test_pre_translation"
  ]

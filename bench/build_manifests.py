@@ -68,6 +68,33 @@ TASKS = {
                       tests=["tests/test_bugs.py"], api_file="c_bc1999b1eb.json",
                       note="刀口同构异曲：__getinitargs__ 返回(分钟,name)",
                       armed_dir="bc1999b1eb"),
+    # 第六矿 humanize（Day29 五杀）：src 布局 + _version.py 占位已进装弹提交——
+    # 快照复验环境与猎杀时同构（_task_env 的 PYTHONPATH 注入 verify/run 同样生效）
+    "humanize-479": dict(repo="python-humanize/humanize", fix_sha="318888db38",
+                         parent_sha="d16e6352c9", issue="#479 远未来日期 OverflowError",
+                         tests=["tests/test_time.py"], api_file="c_318888db38.json",
+                         note="刀口同构：负 delta 分支折叠单 return（-delta vs abs）",
+                         armed_dir="318888db38"),
+    "humanize-295": dict(repo="python-humanize/humanize", fix_sha="392aef707c",
+                         parent_sha="ca892b368a", issue="#295 naturaldelta 截断不四舍五入",
+                         tests=["tests/test_time.py"], api_file="c_392aef707c.json",
+                         note="刀口同构：num_months≥6 进位 vs round(days/365)",
+                         armed_dir="392aef707c"),
+    "humanize-392": dict(repo="python-humanize/humanize", fix_sha="984526c024",
+                         parent_sha="14965a7495", issue="#392 intcomma 大整数溢出",
+                         tests=["tests/test_number.py"], api_file="c_984526c024.json",
+                         note="刀口同构级高：isinstance(value,int) 同刀（if 包裹 vs elif）",
+                         armed_dir="984526c024"),
+    "humanize-354": dict(repo="python-humanize/humanize", fix_sha="08cf2c3026",
+                         parent_sha="e1a5c7c9ef", issue="#354 fractional 退化为 0/1 输出",
+                         tests=["tests/test_number.py"], api_file="c_08cf2c3026.json",
+                         note="刀口与人类一字不差（denominator==1 两行，第四例）",
+                         armed_dir="08cf2c3026"),
+    "humanize-329": dict(repo="python-humanize/humanize", fix_sha="823ad6096e",
+                         parent_sha="7574e0cc37", issue="#329 naturalsize 单位边界舍入进位",
+                         tests=["tests/test_filesize.py"], api_file="c_823ad6096e.json",
+                         note="刀口准字不差：同一进位条件同一行（差 abs() 负值边界）",
+                         armed_dir="823ad6096e"),
 }
 
 
@@ -112,12 +139,13 @@ def main():
             "knife_note": meta["note"],
             "exported_from": meta.get("exported_from",
                                       rf"E:\桌面\AI\prey_batch\{meta.get('armed_dir')} @ HEAD"),
-            "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿 9/9 之后）",
+            "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），"
+                      "Day29 扩第六矿 humanize（src 布局五杀）",
         }
         (BENCH / "tasks" / tid / "task.json").write_text(
             json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"✓ {tid}：指控 {len(acc)} 条 · gold {len(manifest['gold_patch'])} 字符")
-    print("\n九清单落地。")
+    print(f"\n{len(TASKS)} 清单落地。")
 
 
 if __name__ == "__main__":

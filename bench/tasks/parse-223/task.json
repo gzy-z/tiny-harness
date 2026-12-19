@@ -13,7 +13,7 @@
  "gold_patch": "@@ -219,7 +219,7 @@ def date_convert(\n             H, M, S = t\n             if \".\" in S:\n                 S, u = S.split(\".\")\n-                u = int(float(\".\" + u) * 1000000)\n+                u = int(u.ljust(6, \"0\")[:6])\n             S = int(S)\n         H = int(H)\n         M = int(M)",
  "knife_note": "刀口同构异曲：字符串补零替浮点乘法（[:6]ljust vs ljust[:6]）",
  "exported_from": "E:\\桌面\\AI\\prey_batch\\ba6803d571 @ HEAD",
- "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿 9/9 之后）",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）",
  "baseline_full": [
   "tests/test_bugs.py::test_microsecond_precision_issue162"
  ]
