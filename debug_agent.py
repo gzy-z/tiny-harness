@@ -38,12 +38,66 @@ DEBUG_TOOLS = [t for t in TOOLS if t["function"]["name"] in
 DEBUG_TOOLS.append(tool_to_schema(run_tests))
 
 
-def _arm_debug_tools():
-    """把 run_tests 装进厨房（DEBUG_TOOLS 菜单点它）。
-    不在模块层注册：import 副作用会污染 tools 的全局注册表——
-    test_context 的菜单/厨房一致性哨兵会把污染当事故抓出来（Day19 实锤）。"""
-    TOOL_FUNCS["run_tests"] = run_tests
+# ---------- 假设树 scratchpad（缺点 #6：B6 无工作记忆 + A3 方向未锁定漫游） ----------
+# 验尸实证：双星反斜杠 36 圈漫游，护栏每轮触发但推不动——"没有方向"不是提示能治的，
+# 是状态缺失。LLM 上下文原生记忆会"忘"排除过的方向；结构化外置让"当前候选/已排除"
+# 变成每轮可见的诊断状态。内存态（进程单任务生命周期）+ 调用打印进 hunt.log 可验尸。
+_HYPOTHESES = []
 
+
+def _hypotheses_view():
+    if not _HYPOTHESES:
+        return "（诊断状态为空——还没有任何候选假设）"
+    active = [h for h in _HYPOTHESES if h["status"] != "ruled_out"]
+    ruled = [h for h in _HYPOTHESES if h["status"] == "ruled_out"]
+    parts = []
+    if active:
+        parts.append("候选假设：\n" + "\n".join(
+            f"  [{h['status']}] {h['content']}" for h in active))
+    if ruled:
+        parts.append("已排除（不许重复探索）：\n" + "\n".join(
+            f"  ✗ {h['content']}" for h in ruled))
+    return "\n".join(parts)
+
+
+def note_hypothesis(content, status="active"):
+    """记录/更新诊断假设——结构化 scratchpad，防漫游与重复探索
+
+    Args:
+        content: 假设内容（一句话病因，如"terminal star run 的 ** 处理漏了内部目录"）
+        status: active=待验证 / ruled_out=已证伪（禁止再探索）/ confirmed=已证实
+    """
+    for h in _HYPOTHESES:
+        if h["content"] == content:
+            h["status"] = status
+            print(f"    🧠 假设更新 [{status}]: {content[:70]}")
+            break
+    else:
+        _HYPOTHESES.append({"content": content, "status": status})
+        print(f"    🧠 假设新增 [{status}]: {content[:70]}")
+    return f"已记录。当前诊断状态：\n{_hypotheses_view()}\n（继续验证或排除；修好后把命中假设标 confirmed）"
+
+
+def _arm_debug_tools():
+    """把 run_tests/note_hypothesis 装进厨房（DEBUG_TOOLS 菜单点它们）。
+    不在模块层注册：import 副作用会污染 tools 的全局注册表——
+    test_context 的菜单/厨房一致性哨兵会把污染当事故抓出来（Day19 实锤）。
+    scratchpad 总开关（TINYHARNESS_NO_SCRATCHPAD）：A/B 实验用——关掉时
+    菜单和厨房都不挂，行为回到 Day29 状态。"""
+    TOOL_FUNCS["run_tests"] = run_tests
+    if not os.environ.get("TINYHARNESS_NO_SCRATCHPAD"):
+        TOOL_FUNCS["note_hypothesis"] = note_hypothesis
+        if not any(t["function"]["name"] == "note_hypothesis" for t in DEBUG_TOOLS):
+            DEBUG_TOOLS.append(tool_to_schema(note_hypothesis))   # 幂等：重复 arm 不膨胀菜单
+
+_RULE6 = (
+    "6. 诊断先立假设——读代码前先用 note_hypothesis 写下 1~3 个候选病因"
+    "（哪怕靠猜），每验证一个：证伪就标 ruled_out（已排除方向不许重复探索），"
+    "证实就标 confirmed 再下刀。没有假设清单的阅读是无方向漫游"
+    "（实测 36 圈空转的死法）。"
+)
+# 铁律 6 跟随 scratchpad 开关（A/B 实验 switch 必须切干净：只摘菜单不摘 prompt，
+# Agent 照 prompt 点菜 → KeyError 崩进程——A 组首轮实弹暴露）
 SYSTEM_PROMPT = (
     "你是调试专家。用户会给你失败的 pytest 输出，你的任务是定位 bug 并修复，"
     "然后调用 run_tests 验证，直到全绿。\n"
@@ -56,11 +110,17 @@ SYSTEM_PROMPT = (
     "5. 多雷串行手术——失败报告里有多个独立红测试时，一颗一颗修："
     "修第一颗 → run_tests 验证 → 再修下一颗。禁止一次下刀多处"
     "（并发改动会互相干扰：双雷实验实测同时修两处正则，改坏了"
-    ".format 占位符，2 红变成 13 红）。"
+    ".format 占位符，2 红变成 13 红）。\n"
+    + (_RULE6 if not os.environ.get("TINYHARNESS_NO_SCRATCHPAD") else "")
 )
 
 MAX_DEBUG_ROUNDS = 3   # 外壳轮次上限（每轮内部引擎还有自己的预算）
 
+_SYMPTOM_HYPO = (
+    "诊断纪律：复现红之后、读源码之前，先用 note_hypothesis 写 1~3 个候选"
+    "病因（哪怕猜）；验证中证伪就标 ruled_out（已排除方向不许重复探索）。"
+    "没有假设的阅读是无方向漫游（实测死法）。\n"
+)
 SYMPTOM_PROMPT = (
     "你是调试专家，按两阶段工作：\n"
     "阶段一（复现）：根据用户的症状描述，用 write_file 创建 test_repro.py，"
@@ -70,7 +130,8 @@ SYMPTOM_PROMPT = (
     "'修复不该过度'的方向（症状说 X 不该发生，修复后要确认合法输入"
     "仍被正确处理、该拒绝的仍被拒绝）——负例是防修法放宽过头的哨兵。\n"
     "阶段二（修复）：定位源码 bug，最小修改修复，run_tests 直到复现测试全绿。\n"
-    "铁律：测试是唯一裁判；先复现后探索——写复现测试前禁止大范围读源码"
+    + (_SYMPTOM_HYPO if not os.environ.get("TINYHARNESS_NO_SCRATCHPAD") else "")
+    + "铁律：测试是唯一裁判；先复现后探索——写复现测试前禁止大范围读源码"
     "（症状模式实测死法：先看别人测试怎么写，探索吃光预算没写一行测试）；"
     "只修源码，禁止改复现测试的期望值（那是作弊）；"
     "修完跑全量哨兵确认没弄坏别的。"
@@ -92,8 +153,10 @@ def symptom_mode(symptom):
     # 症状模式专用护栏组合（#6 改进版）：repro 护栏逼阶段一（写复现测试），
     # 刀口护栏管阶段二（修源码的预算）——通用护栏被 267 实战证明会被无视，换更强的
     # 圈数 16→28：症状模式工作量 ≈ 红测试 2 倍（设计+写+跑+读+修+迭代）
+    # 假设护栏（Day30 #6）：症状模式同样治"忘了记假设"
     run_loop(messages, DEBUG_TOOLS, max_rounds=28,
              on_round=_round_policies(_repro_guardrail_factory,
+                                      _hypothesis_guardrail_factory,
                                       _knife_guardrail_factory))
 
     # 终审：复现测试存在且绿 + 全量哨兵绿（外壳不采信模型自述）
@@ -342,6 +405,29 @@ def _guardrail_factory():
     return on_round
 
 
+def _hypothesis_guardrail_factory():
+    """假设护栏（缺点 #6 三件套之二）：工具治"有地方记"，prompt 治"知道要记"，
+    本护栏治"忘了记"——读 ≥6 处而诊断状态为空 = 无方向漫游的前兆
+    （双星验尸：36 圈空转全程没有一条候选病因被写下）。只对空清单唠叨。"""
+    fired = {"n": 0}
+
+    def on_round(tool_counts):
+        if os.environ.get("TINYHARNESS_NO_SCRATCHPAD"):
+            return None
+        reads = sum(tool_counts.get(t, 0) for t in READ_TOOLS)
+        if reads < 6 or _HYPOTHESES:
+            return None
+        fired["n"] += 1
+        if fired["n"] == 1:
+            return ("【假设护栏】你已读了 6 处代码，但 note_hypothesis 一次都没用——"
+                    "诊断状态还是空的。立刻写下 1~3 个候选病因（哪怕靠猜）："
+                    "猜错可以标 ruled_out 排除掉，空着就是漫游。")
+        return ("【假设护栏·最后警告】诊断状态仍为空。写下候选病因是继续阅读的前置条件"
+                "——没有假设，读到圈数耗尽也不会有方向。")
+
+    return on_round
+
+
 # ---------- 第二道护栏：刀口预算（治"下多稳"——第一道治"何时下刀"）----------
 # 护栏实验第 2 发 +8/-2（标准刀 4 倍宽）：被推下刀后改动仍可能过宽。铁律 2
 # （最小修改）从口头约束升级为机制干预。预算 12 = 上游九杀金刀的分布上限；
@@ -466,16 +552,21 @@ def main():
         print(report[-400:])
         # fail-test 方言引导（Day29：双星反斜杠验尸——指控是"期望抛错而没抛"的
         # 反向任务，Agent 3 轮×12 圈漫游找不到方向——护栏推不动方向未锁定的漫游。
-        # 检测指控测试名特征，附方向提示：这不是"返回值错了"，是"该拒绝的没拒绝"）
+        # 检测指控测试名特征，附方向提示：这不是"返回值错了"，是"该拒绝的没拒绝"。
+        # TINYHARNESS_NO_FAILHINT：scratchpad A/B 实验开关——关掉引导复现漫游基线）
         hint = ""
-        if re.search(r"(?:FAILED|SUBFAILED)\S*\s*\S*::(?:\w+::)?test_\w*(fail|invalid|error|reject|bad)\w*",
-                     report, re.I):
+        if not os.environ.get("TINYHARNESS_NO_FAILHINT") and re.search(
+                r"(?:FAILED|SUBFAILED)\S*\s*\S*::(?:\w+::)?test_\w*(fail|invalid|error|reject|bad)\w*",
+                report, re.I):
             hint = ("\n【方向提示】指控测试名暗示这是 fail-test 型：期望源码对**非法输入抛异常/报错**"
                     "（『应该拒绝而没拒绝』）。修法方向可能是加校验让它抛错，而不是修返回值。")
         messages.append({"role": "user", "content":
-                         f"pytest 输出如下，请定位修复，并调用 run_tests 验证：\n\n{report[-2500:]}{hint}"})
+                         f"pytest 输出如下，请定位修复，并调用 run_tests 验证：\n\n{report[-2500:]}{hint}"
+                         + (f"\n（当前诊断状态——已排除方向不许重复探索：\n{_hypotheses_view()}）"
+                            if _HYPOTHESES else "")})
         answer = run_loop(messages, DEBUG_TOOLS, max_rounds=12,
                           on_round=_round_policies(_guardrail_factory,
+                                                   _hypothesis_guardrail_factory,
                                                    _knife_guardrail_factory))
         print(f"\n———— Agent 第 {i + 1} 轮总结：{answer[:200]} ————")
 

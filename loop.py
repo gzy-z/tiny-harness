@@ -56,12 +56,18 @@ def run_loop(messages, tools, max_rounds=10, show_thinking=True, indent="", on_e
         for tc in msg["tool_calls"]:
             args = json.loads(tc["function"]["arguments"] or "{}")
             emit("tool_call", f"模型点菜: {tc['function']['name']}({args})")
-            func = TOOL_FUNCS[tc["function"]["name"]]
-            tool_counts[tc["function"]["name"]] = tool_counts.get(tc["function"]["name"], 0) + 1
+            name = tc["function"]["name"]
+            tool_counts[name] = tool_counts.get(name, 0) + 1
+            func = TOOL_FUNCS.get(name)
 
-            key = f"{tc['function']['name']}:{tc['function']['arguments']}"
+            key = f"{name}:{tc['function']['arguments']}"
             seen[key] = seen.get(key, 0) + 1
-            if seen[key] > 2:                            # 同调用第3次起劝退
+            if func is None:
+                # 菜单/厨房不一致不许崩整场任务（scratchpad A/B 实验 A 组实弹：
+                # prompt 提了工具而开关摘了注册 → KeyError 直接掀桌）——
+                # 回错误让模型换路，任务活着
+                result = f"工具 {name} 不在厨房注册表。请改用菜单里的其它工具。"
+            elif seen[key] > 2:                            # 同调用第3次起劝退
                 result = (f"你已用完全相同的参数调用过 {seen[key] - 1} 次，"
                          "结果都相同。请更换参数或基于已有结果回答。")
             else:

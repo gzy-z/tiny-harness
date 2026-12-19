@@ -204,3 +204,57 @@ def test_symptom_lines_subtests_dialect():
     lines = [l.strip()[:140] for l in report.split("\n")
              if l.strip().startswith(("FAILED", "SUBFAILED"))]
     assert len(lines) == 2 and "SUBFAILED" in lines[1]
+
+
+# ---------- 假设树 scratchpad（缺点 #6：Day30） ----------
+
+def test_note_hypothesis_state_machine():
+    """状态机三态：新增 → 更新（同 content 改状态）→ 视图分组（候选/已排除）"""
+    import debug_agent
+    debug_agent._HYPOTHESES.clear()
+    r1 = debug_agent.note_hypothesis("terminal star run 漏内部目录", "active")
+    assert "候选假设" in r1 and "漏内部目录" in r1
+    r2 = debug_agent.note_hypothesis("反斜杠处理有误", "ruled_out")
+    assert "已排除" in r2 and "反斜杠" in r2
+    # 同 content 更新（不新增条目）
+    debug_agent.note_hypothesis("terminal star run 漏内部目录", "confirmed")
+    assert len(debug_agent._HYPOTHESES) == 2
+    view = debug_agent._hypotheses_view()
+    assert "[confirmed]" in view and "✗ 反斜杠" in view
+    debug_agent._HYPOTHESES.clear()      # 清场：不污染其它用例
+
+
+def test_hypothesis_guardrail_branches(monkeypatch):
+    """假设护栏三分支：空清单+读6触发 / 有清单不唠叨 / NO_SCRATCHPAD 旁路"""
+    import debug_agent
+    debug_agent._HYPOTHESES.clear()
+    g = debug_agent._hypothesis_guardrail_factory()
+    assert g({"read_file": 3, "grep": 2}) is None            # 读不够：静默
+    fired = g({"read_file": 4, "grep": 3})                   # 读够 7 且清单空
+    assert fired is not None and "候选病因" in fired
+    debug_agent._HYPOTHESES.append({"content": "x", "status": "active"})
+    g2 = debug_agent._hypothesis_guardrail_factory()
+    assert g2({"read_file": 99, "grep": 99}) is None         # 有清单：闭嘴
+    debug_agent._HYPOTHESES.clear()
+    monkeypatch.setenv("TINYHARNESS_NO_SCRATCHPAD", "1")
+    g3 = debug_agent._hypothesis_guardrail_factory()
+    assert g3({"read_file": 99, "grep": 99}) is None         # 开关旁路
+    monkeypatch.delenv("TINYHARNESS_NO_SCRATCHPAD")
+
+
+def test_arm_debug_tools_idempotent_and_switch(monkeypatch):
+    """菜单幂等（重复 arm 不膨胀）+ scratchpad 开关注册行为"""
+    import debug_agent
+    from tools import TOOL_FUNCS
+    n_before = len(debug_agent.DEBUG_TOOLS)
+    debug_agent._arm_debug_tools()
+    debug_agent._arm_debug_tools()                            # 二次 arm
+    assert len(debug_agent.DEBUG_TOOLS) == n_before + 1       # 只 +1（note_hypothesis）
+    assert TOOL_FUNCS.get("note_hypothesis") is debug_agent.note_hypothesis
+    monkeypatch.setenv("TINYHARNESS_NO_SCRATCHPAD", "1")
+    debug_agent.DEBUG_TOOLS[:] = [t for t in debug_agent.DEBUG_TOOLS
+                                  if t["function"]["name"] != "note_hypothesis"]
+    debug_agent._arm_debug_tools()
+    assert not any(t["function"]["name"] == "note_hypothesis"
+                   for t in debug_agent.DEBUG_TOOLS)          # 开关关：菜单不挂
+    monkeypatch.delenv("TINYHARNESS_NO_SCRATCHPAD")
