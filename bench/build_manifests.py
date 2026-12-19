@@ -95,6 +95,34 @@ TASKS = {
                          tests=["tests/test_filesize.py"], api_file="c_823ad6096e.json",
                          note="刀口准字不差：同一进位条件同一行（差 abs() 负值边界）",
                          armed_dir="823ad6096e"),
+    # 五矿欠账补静态化（Day29 下午）：tabulate 3 + pathspec 2（#194/#506 判无效不进）
+    "tabulate-241": dict(repo="astanin/python-tabulate", fix_sha="e6a24aa6e0",
+                         parent_sha="46c9fe38d3", issue="#241 管道符未转义（github/pipe 格式）",
+                         tests=["test/test_regression.py"], api_file="c_e6a24aa6e0.json",
+                         note="刀口同构：同位置同转义映射 escape_map（Agent 刀更小）",
+                         armed_dir="e6a24aa6e0"),
+    "tabulate-align": dict(repo="astanin/python-tabulate", fix_sha="8014ec6682",
+                           parent_sha="7c70bf451b", issue="github 表格对齐错误",
+                           tests=["test/test_output.py"], api_file="c_8014ec6682.json",
+                           note="刀口异曲同工：加 pipe 对齐线——同达 github=pipe 语义",
+                           armed_dir="8014ec6682"),
+    "tabulate-408": dict(repo="astanin/python-tabulate", fix_sha="3aa568c669",
+                         parent_sha="2939dc1d17", issue="#408 asciidoc 输出尾空白",
+                         tests=["test/test_output.py", "test/test_regression.py"],
+                         api_file="c_3aa568c669.json",
+                         note="刀口同构窄版：主出口 rstrip 一刀 vs 上游 4 出口全堵",
+                         armed_dir="3aa568c669"),
+    "pathspec-starrun": dict(repo="cpburnz/python-pathspec", fix_sha="7ff6529d39",
+                             parent_sha="3dfbd9192a", issue="terminal star run d/*** 需后代目录",
+                             tests=["tests/test_06_gitignore.py"], api_file="c_7ff6529d39.json",
+                             note="刀口同构：_collapse_star_runs 同函数同调用点（撞名）",
+                             armed_dir="7ff6529d39"),
+    "pathspec-doublestar": dict(repo="cpburnz/python-pathspec", fix_sha="a7478f499c",
+                                parent_sha="3dfbd9192a", issue="trailing 双星反斜杠模式判无效",
+                                tests=["tests/test_04_gitignore_spec.py"],
+                                api_file="c_a7478f499c.json",
+                                note="刀口同构：同一行同一条件（fail-test 引导实弹首战）",
+                                armed_dir="a7478f499c"),
 }
 
 
@@ -140,7 +168,7 @@ def main():
             "exported_from": meta.get("exported_from",
                                       rf"E:\桌面\AI\prey_batch\{meta.get('armed_dir')} @ HEAD"),
             "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），"
-                      "Day29 扩第六矿 humanize（src 布局五杀）",
+                      "Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec",
         }
         (BENCH / "tasks" / tid / "task.json").write_text(
             json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")

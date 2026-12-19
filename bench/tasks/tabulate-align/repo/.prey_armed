@@ -1,0 +1,1 @@
+{"tests": ["test/test_output.py"], "accusations": ["test/test_output.py::test_simple_headerless_with_sep_line_with_padding_in_tablefmt", "test/test_output.py::test_github", "test/test_output.py::test_github_multiline", "test/test_output.py::test_github_with_colalign"]}

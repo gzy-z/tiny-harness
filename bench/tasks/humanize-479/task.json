@@ -15,7 +15,7 @@
  "gold_patch": "@@ -61,10 +61,7 @@ def _abs_timedelta(delta: dt.timedelta) -> dt.timedelta:\n     Returns:\n         datetime.timedelta: Absolute timedelta.\n     \"\"\"\n-    if delta.days < 0:\n-        now = _now()\n-        return now - (now + delta)\n-    return delta\n+    return abs(delta)\n \n \n def _date_and_delta(",
  "knife_note": "刀口同构：负 delta 分支折叠单 return（-delta vs abs）",
  "exported_from": "E:\\桌面\\AI\\prey_batch\\318888db38 @ HEAD",
- "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec",
  "baseline_full": [
   "tests/test_time.py::test_naturaltime[test_input29-7,995",
   "tests/test_time.py::test_naturaltime[test_input30-2,192",

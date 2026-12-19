@@ -156,12 +156,17 @@ def test_touched_tests_empty_when_no_defs():
 
 
 def test_extract_failed_subtests_format():
-    """pytest-subtests 的 SUBFAILED 格式（pathspec 实测——标准正则抓空曾致三脉冤案）"""
+    """pytest-subtests 的 SUBFAILED 格式（pathspec 实测——标准正则抓空曾致三脉冤案）
+    + ID 分隔符归一化（Day29 五矿补录假 DRIFT：Windows FAILED 行反斜杠 vs
+    subtests SUBFAILED 行正斜杠——同一测试两种来源 ID 失配，集合比较必假漂移）"""
     import prey_batch
     out = "FAILED tests/test_06.py::test_a - assert\nSUBFAILED(path='d/', pattern='d/***/') tests/test_06.py::test_c\n"
     assert set(prey_batch.extract_failed(out)) == {
         "tests/test_06.py::test_a", "tests/test_06.py::test_c"}
     assert prey_batch.extract_failed("3 passed in 0.1s") == []
+    # Windows FAILED 行（反斜杠）归一成与 SUBFAILED 同键——集合比较可用
+    win = "FAILED test\\test_output.py::test_github - AssertionError\n"
+    assert prey_batch.extract_failed(win) == ["test/test_output.py::test_github"]
 
 
 def test_task_env_src_layout_injection(tmp_path):

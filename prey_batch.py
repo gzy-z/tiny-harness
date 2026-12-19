@@ -198,10 +198,14 @@ def extract_failed(out):
     """从 pytest 输出提取失败测试 id（全仓唯一正源，6 个调用点共享）。
     两种格式（pathspec 实测补的第二种——SUBFAILED 不匹配标准正则曾致三脉冤案）：
     FAILED tests/x.py::t                —— 标准 pytest
-    SUBFAILED(path=...) tests/x.py::t   —— pytest-subtests 插件（subtest 失败）"""
+    SUBFAILED(path=...) tests/x.py::t   —— pytest-subtests 插件（subtest 失败）
+    ID 归一化（Day29 五矿补录 DRIFT 冤案）：Windows 的 FAILED 行输出反斜杠路径
+    （pytest normpath），subtests 的 SUBFAILED 行输出正斜杠——同一条测试在两种
+    来源下 ID 不同，集合比较必失配（数量对称的"指控转绿+新红"假 DRIFT）。
+    统一替换成正斜杠（比较键，不回显路径语义）。"""
     ids = re.findall(r"FAILED (\S+)", out)
     ids += re.findall(r"SUBFAILED\([^)]*\) (\S+)", out)
-    return ids
+    return [i.replace("\\", "/") for i in ids]
 
 
 def _owner_functions(parent_text):

@@ -1,0 +1,26 @@
+{
+ "id": "tabulate-align",
+ "repo": "astanin/python-tabulate",
+ "fix_sha": "8014ec6682",
+ "parent_sha": "7c70bf451b",
+ "issue": "github 表格对齐错误",
+ "tests": [
+  "test/test_output.py"
+ ],
+ "accusations": [
+  "test/test_output.py::test_simple_headerless_with_sep_line_with_padding_in_tablefmt",
+  "test/test_output.py::test_github",
+  "test/test_output.py::test_github_multiline",
+  "test/test_output.py::test_github_with_colalign"
+ ],
+ "gold_patch": "@@ -522,16 +522,6 @@ def escape_empty(val):\n         padding=1,\n         with_header_hide=None,\n     ),\n-    \"github\": TableFormat(\n-        lineabove=Line(\"|\", \"-\", \"|\", \"|\"),\n-        linebelowheader=Line(\"|\", \"-\", \"|\", \"|\"),\n-        linebetweenrows=None,\n-        linebelow=None,\n-        headerrow=DataRow(\"|\", \"|\", \"|\"),\n-        datarow=DataRow(\"|\", \"|\", \"|\"),\n-        padding=1,\n-        with_header_hide=[\"lineabove\"],\n-    ),\n     \"pipe\": TableFormat(\n         lineabove=_pipe_line_with_colons,\n         linebelowheader=_pipe_line_with_colons,\n@@ -719,6 +709,10 @@ def escape_empty(val):\n     ),\n }\n \n+# \"github\" is an alias for \"pipe\": both produce GitHub-flavored Markdown with\n+# alignment colons in the separator row.\n+_table_formats[\"github\"] = _table_formats[\"pipe\"]\n+\n \n tabulate_formats = sorted(_table_formats.keys())\n ",
+ "knife_note": "刀口异曲同工：加 pipe 对齐线——同达 github=pipe 语义",
+ "exported_from": "E:\\桌面\\AI\\prey_batch\\8014ec6682 @ HEAD",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec",
+ "baseline_full": [
+  "test/test_output.py::test_simple_headerless_with_sep_line_with_padding_in_tablefmt",
+  "test/test_output.py::test_github",
+  "test/test_output.py::test_github_multiline",
+  "test/test_output.py::test_github_with_colalign"
+ ]
+}
