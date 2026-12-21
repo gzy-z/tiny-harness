@@ -35,11 +35,12 @@
 | batch-984526c024 | #392 intcomma 大整数溢出 | 28,499 | PASS |  1 file changed, 4 insertions(+), 3 deletions(-) |
 | batch-08cf2c3026 | #354 fractional 退化为 0/1 输出 | 33,942 | PASS |  1 file changed, 2 insertions(+), 2 deletions(-) |
 | batch-823ad6096e | #329 naturalsize 单位边界舍入进位 | 44,640 | PASS |  1 file changed, 4 insertions(+) |
-| batch-fbd55137fe | chunked_even chunk size 校验 | 39,558 | PASS | 刀口与人类一字不差（n<0 抛错+n==0 返回，同三行同文案——第五例） |
-| batch-af341af7fd | replace() 空迭代器泄 padding | 49,864 | PASS | 刀口与人类一字不差（fillvalue=_marker 同行——第六例，上游多注释） |
-| batch-71e070b35d | all_unique falsey key | 18,636 | PASS | 刀口与人类一字不差（if key is not None 同行——第七例） |
-| batch-e6ce1b0f65 | peekable 负 step 切片边界 | 46,160 | PASS | 刀口同构：负 step 省略 stop 只缓存到 start（if/else 分支 vs 上游复合条件） |
+| batch-fbd55137fe | chunked_even chunk size 校验 | 39,558 | PASS |  1 file changed, 5 insertions(+) |
+| batch-af341af7fd | replace() 空迭代器泄 padding | 49,864 | PASS |  1 file changed, 1 insertion(+), 1 deletion(-) |
+| batch-71e070b35d | all_unique falsey key | 18,636 | PASS |  1 file changed, 1 insertion(+), 1 deletion(-) |
+| batch-e6ce1b0f65 | peekable 负 step 切片边界 | 46,160 | PASS |  1 file changed, 8 insertions(+), 1 deletion(-) |
+| batch-c629214760 | numeric_range 超 maxsize 相等与哈希 | 54,968 | PASS | 刀口与人类一字不差（len→_len 三处缓存属性绕 OverflowError——第八例，方言第四态平反脉） |
 
-**真实修复率：23/23**（含手工两杀）
+**真实修复率：24/24**（含手工两杀）
 
-> 生成时间 2026-12-22 01:51 · 判定解读由人写（数据不说话，人说话）
+> 生成时间 2026-12-22 02:24 · 判定解读由人写（数据不说话，人说话）
