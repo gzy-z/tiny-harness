@@ -203,17 +203,38 @@ def _patch_generated_versions(d):
         print(f"    补构建生成物 {pkg.name}/_version.py（占位 0.0.0）")
 
 
+def _subfailed_ids(out):
+    """SUBFAILED 行的平衡括号解析（方言第四态：more-itertools 实测）——参数可为
+    嵌套 tuple 字面量 `SUBFAILED(args1=(0, 10**30, 1), args2=(...)) id`，内层
+    闭括号让 [^)]* 正则够不到外层闭而整行失配（9 failed 提取 0 条 → arm 误判
+    "装弹态全绿"冤杀脉）。深度计数通吃简单/嵌套两态。"""
+    ids = []
+    for m in re.finditer(r"(?m)^SUBFAILED\(", out):
+        i, depth = m.end(), 1
+        while i < len(out) and depth:
+            if out[i] == "(":
+                depth += 1
+            elif out[i] == ")":
+                depth -= 1
+            i += 1
+        rest = out[i:].split("\n", 1)[0]            # 外层闭括号后的同行剩余
+        mm = re.match(r"\s*(\S+)", rest)
+        if mm:
+            ids.append(mm.group(1))
+    return ids
+
+
 def extract_failed(out):
     """从 pytest 输出提取失败测试 id（全仓唯一正源，6 个调用点共享）。
     两种格式（pathspec 实测补的第二种——SUBFAILED 不匹配标准正则曾致三脉冤案）：
     FAILED tests/x.py::t                —— 标准 pytest
-    SUBFAILED(path=...) tests/x.py::t   —— pytest-subtests 插件（subtest 失败）
+    SUBFAILED(path=...) tests/x.py::t   —— subtest 失败（简单参数 / 嵌套 tuple 皆可）
     ID 归一化（Day29 五矿补录 DRIFT 冤案）：Windows 的 FAILED 行输出反斜杠路径
     （pytest normpath），subtests 的 SUBFAILED 行输出正斜杠——同一条测试在两种
     来源下 ID 不同，集合比较必失配（数量对称的"指控转绿+新红"假 DRIFT）。
     统一替换成正斜杠（比较键，不回显路径语义）。"""
     ids = re.findall(r"FAILED (\S+)", out)
-    ids += re.findall(r"SUBFAILED\([^)]*\) (\S+)", out)
+    ids += _subfailed_ids(out)
     return [i.replace("\\", "/") for i in ids]
 
 

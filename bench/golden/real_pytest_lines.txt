@@ -10,3 +10,5 @@ FAILED tests/test_time.py::test_naturaltime[test_input29-7,995 years from now]
 FAILED tests/test_time.py::test_naturaltime[test_input30-2,192 years from now]
 FAILED tests/test_time.py::test_precisedelta_multiple_units[val13-seconds-2,191 years, 9 months and 10 days]
 FAILED tests/test_time.py::test_naturaltime[test_input29-7,995 years from now]
+SUBFAILED(args1=(0, 1000000000000000000000000000000, 1), args2=(0, 1000000000000000000000000000000, 1)) tests/test_more.py::NumericRangeTests::test_eq_above_maxsize
+SUBFAILED(args=(0, 1000000000000000000000000000000, 1)) tests/test_more.py::NumericRangeTests::test_hash_above_maxsize

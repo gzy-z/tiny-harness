@@ -47,14 +47,15 @@ def _golden(name):
 # ---------------- L1：真实输出样本 ----------------
 
 def test_extract_failed_real_lines_golden():
-    """L1 金标准：复杀 hunt.log 抄录的 12 行真实 pytest 输出（三生态方言）。
+    """L1 金标准：复杀 hunt.log 抄录的 14 行真实 pytest 输出（四生态方言）。
     期望值人工从原文推导（含空格截断与重复 ID——判定器当前真值行为）。"""
     text = _golden("real_pytest_lines.txt")
     got = prey_batch.extract_failed(text)
     # 人工推导（逐行核对 real_pytest_lines.txt）：
     # extract_failed 先收全部 FAILED 段再收 SUBFAILED 段（输出顺序 ≠ 输入顺序）
     # tabulate FAILED 4 条（反斜杠归一）→ humanize FAILED 4 条（正斜杠、空格截断）
-    # → SUBFAILED 4 条（反斜杠归一、同 ID 重复）
+    # → SUBFAILED 4 条（反斜杠归一、同 ID 重复）→ more-itertools 2 条
+    # （方言第四态：嵌套 tuple 参数，平衡括号解析）
     expect = [
         "test/test_output.py::test_simple_headerless_with_sep_line_with_padding_in_tablefmt",
         "test/test_output.py::test_github",
@@ -68,6 +69,8 @@ def test_extract_failed_real_lines_golden():
         "tests/test_06_gitignore.py::GitIgnoreSpecIssue137Test::test_c",
         "tests/test_06_gitignore.py::GitIgnoreSpecIssue137Test::test_c",
         "tests/test_06_gitignore.py::GitIgnoreSpecIssue137Test::test_c",
+        "tests/test_more.py::NumericRangeTests::test_eq_above_maxsize",    # 第四态
+        "tests/test_more.py::NumericRangeTests::test_hash_above_maxsize",
     ]
     assert got == expect
 
