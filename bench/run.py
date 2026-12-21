@@ -100,6 +100,17 @@ def _collateral_verdict(hunt_verdict, full_failed, baseline_full):
     return "PASS", collateral
 
 
+def _scratchpad_policy(tid):
+    """自适应开关（Day31，全量对照 +5.8% 的调优）：按方差史决定假设仪式开关。
+    首见任务（无历史）= 开——防漫游优先（36 圈 FAIL→PASS 的保险）；
+    全 PASS 历史（已知简单）= 关——假设仪式是纯开销（对照实测：一刀流任务
+    +56~159%）；有 FAIL 史 = 开——漫游倾向任务。返回 True=开。"""
+    runs = _load_runs().get(tid, {}).get("runs", [])
+    if not runs:
+        return True                       # 首见：保险优先
+    return not all(r["verdict"] == "PASS" for r in runs)   # 有非 PASS 轮 → 开
+
+
 def run_one(tid, manifest):
     """复验猎杀：复制快照到 .work（原数据零接触）→ git 装弹 → debug_agent → 外壳终审。
     目录带时间戳唯一化——Windows 句柄残留会让 rmtree 静默失败（ignore_errors 吞错），
@@ -121,6 +132,14 @@ def run_one(tid, manifest):
         budget = max(4, -(-gold * 3 // 2))          # ceil(gold × 1.5)
         os.environ["TINYHARNESS_KNIFE_BUDGET"] = str(budget)
         print(f"    刀口预算（任务级）：金刀 {gold} 行 × 1.5 → {budget}")
+    # 假设仪式自适应（Day31）：env 经 hunt 继承传给 debug_agent
+    # （NO_SCRATCHPAD 语义=关；不设=开。矿机首杀=首见任务，天然默认开）
+    if _scratchpad_policy(tid):
+        os.environ.pop("TINYHARNESS_NO_SCRATCHPAD", None)
+        print("    假设仪式：开（防漫游优先）")
+    else:
+        os.environ["TINYHARNESS_NO_SCRATCHPAD"] = "1"
+        print("    假设仪式：关（方差史全 PASS 已知简单，省仪式开销）")
     res = hunt(d, manifest["tests"], f"{tid} {manifest['issue']}")
     baseline = manifest.get("baseline_full")
     if baseline is not None:

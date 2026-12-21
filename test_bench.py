@@ -286,3 +286,23 @@ def test_touched_tests_v2_body_edit_uses_own_line():
     commit = {"files": [{"filename": "test_schedule.py", "patch": patch}]}
     t = prey_batch._touched_tests(commit, {"test_schedule.py": parent})
     assert "test_at_time" in t
+
+
+def test_scratchpad_policy_branches(bench_env, monkeypatch):
+    """Day31 自适应开关三分支：首见=开（防漫游优先）/ 全 PASS 史=关
+    （已知简单省仪式）/ 有 FAIL 史=开（漫游倾向）。补枪场景天然正确：
+    首跑 FAIL 落账后补枪轮的 policy 判'有 FAIL'→ 开。"""
+    import json
+    from bench import run as bench_run
+    # 首见：无历史
+    assert bench_run._scratchpad_policy("never-seen") is True
+    # 全 PASS 历史 → 关
+    runs = {"demo": {"issue": "x", "runs": [{"verdict": "PASS"}, {"verdict": "PASS"}]}}
+    p = bench_env / "work" / "results.json"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(runs), encoding="utf-8")
+    assert bench_run._scratchpad_policy("demo") is False
+    # 有 FAIL 史 → 开
+    runs["demo"]["runs"][0]["verdict"] = "FAIL(1红)"
+    p.write_text(json.dumps(runs), encoding="utf-8")
+    assert bench_run._scratchpad_policy("demo") is True
