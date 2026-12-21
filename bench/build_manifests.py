@@ -123,6 +123,33 @@ TASKS = {
                                 api_file="c_a7478f499c.json",
                                 note="刀口同构：同一行同一条件（fail-test 引导实弹首战）",
                                 armed_dir="a7478f499c"),
+    # 第七矿 more-itertools（Day31 五杀：方言第四态平反矿——c629 的 9 指控
+    # 是嵌套 tuple SUBFAILED，平衡括号解析器修好才提取得到）
+    "moreit-c629": dict(repo="more-itertools/more-itertools", fix_sha="c629214760",
+                         parent_sha="08dca284ba", issue="numeric_range 超 maxsize 相等与哈希",
+                         tests=["tests/test_more.py"], api_file="c_c629214760.json",
+                         note="刀口与人类一字不差（len→_len 三处——第八例，方言第四态平反脉）",
+                         armed_dir="c629214760"),
+    "moreit-chunked": dict(repo="more-itertools/more-itertools", fix_sha="fbd55137fe",
+                            parent_sha="4aeb4338ae", issue="chunked_even chunk size 校验",
+                            tests=["tests/test_more.py"], api_file="c_fbd55137fe.json",
+                            note="刀口与人类一字不差（n<0 抛错三行同文案——第五例）",
+                            armed_dir="fbd55137fe"),
+    "moreit-replace": dict(repo="more-itertools/more-itertools", fix_sha="af341af7fd",
+                            parent_sha="4aeb4338ae", issue="replace() 空迭代器泄 padding",
+                            tests=["tests/test_more.py"], api_file="c_af341af7fd.json",
+                            note="刀口与人类一字不差（fillvalue=_marker 同行——第六例）",
+                            armed_dir="af341af7fd"),
+    "moreit-allunique": dict(repo="more-itertools/more-itertools", fix_sha="71e070b35d",
+                              parent_sha="81c21a8db1", issue="all_unique falsey key",
+                              tests=["tests/test_more.py"], api_file="c_71e070b35d.json",
+                              note="刀口与人类一字不差（key is not None 同行——第七例）",
+                              armed_dir="71e070b35d"),
+    "moreit-peekable": dict(repo="more-itertools/more-itertools", fix_sha="e6ce1b0f65",
+                             parent_sha="b21ec4ee8e", issue="peekable 负 step 切片边界",
+                             tests=["tests/test_more.py"], api_file="c_e6ce1b0f65.json",
+                             note="刀口同构：负 step 省略 stop 只缓存到 start",
+                             armed_dir="e6ce1b0f65"),
 }
 
 
@@ -168,7 +195,7 @@ def main():
             "exported_from": meta.get("exported_from",
                                       rf"E:\桌面\AI\prey_batch\{meta.get('armed_dir')} @ HEAD"),
             "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），"
-                      "Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec",
+                      "Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools",
         }
         (BENCH / "tasks" / tid / "task.json").write_text(
             json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")

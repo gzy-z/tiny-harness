@@ -14,7 +14,7 @@
  "gold_patch": "@@ -160,7 +160,7 @@ def intcomma(value: NumberOrString, ndigits: int | None = None) -> str:\n                 value = float(value)\n             else:\n                 value = int(value)\n-        else:\n+        elif not isinstance(value, int):\n             if not math.isfinite(float(value)):\n                 return _format_not_finite(float(value))\n             float(value)",
  "knife_note": "刀口同构级高：isinstance(value,int) 同刀（if 包裹 vs elif）",
  "exported_from": "E:\\桌面\\AI\\prey_batch\\984526c024 @ HEAD",
- "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools",
  "baseline_full": [
   "tests/test_number.py::test_intcomma_large_integer[1]",
   "tests/test_number.py::test_intcomma_large_integer[-1]"

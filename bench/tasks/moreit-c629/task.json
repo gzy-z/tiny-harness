@@ -1,0 +1,36 @@
+{
+ "id": "moreit-c629",
+ "repo": "more-itertools/more-itertools",
+ "fix_sha": "c629214760",
+ "parent_sha": "08dca284ba",
+ "issue": "numeric_range 超 maxsize 相等与哈希",
+ "tests": [
+  "tests/test_more.py"
+ ],
+ "accusations": [
+  "tests/test_more.py::NumericRangeTests::test_eq_above_maxsize",
+  "tests/test_more.py::NumericRangeTests::test_eq_above_maxsize",
+  "tests/test_more.py::NumericRangeTests::test_eq_above_maxsize",
+  "tests/test_more.py::NumericRangeTests::test_eq_above_maxsize",
+  "tests/test_more.py::NumericRangeTests::test_eq_above_maxsize",
+  "tests/test_more.py::NumericRangeTests::test_eq_above_maxsize",
+  "tests/test_more.py::NumericRangeTests::test_hash_above_maxsize",
+  "tests/test_more.py::NumericRangeTests::test_hash_above_maxsize",
+  "tests/test_more.py::NumericRangeTests::test_hash_above_maxsize"
+ ],
+ "gold_patch": "@@ -2376,8 +2376,8 @@ def __eq__(self, other):\n         if self is other:\n             return True\n \n-        len_self = len(self)\n-        if len_self != len(other):\n+        len_self = self._len\n+        if len_self != other._len:\n             return False\n \n         if not len_self:\n@@ -2411,7 +2411,7 @@ def __hash__(self):\n         # numeric_range hashing is intended to mirror the built-in range object's\n         # hashing.\n         # https://github.com/python/cpython/blob/f5c4880151b609e0a0a0b05c292d36b18038c061/Objects/rangeobject.c#L570\n-        len_self = len(self)\n+        len_self = self._len\n         if not len_self:\n             return hash((len_self, None, None))\n         if len_self == 1:",
+ "knife_note": "刀口与人类一字不差（len→_len 三处——第八例，方言第四态平反脉）",
+ "exported_from": "E:\\桌面\\AI\\prey_batch\\c629214760 @ HEAD",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools",
+ "baseline_full": [
+  "tests/test_more.py::NumericRangeTests::test_eq_above_maxsize",
+  "tests/test_more.py::NumericRangeTests::test_eq_above_maxsize",
+  "tests/test_more.py::NumericRangeTests::test_eq_above_maxsize",
+  "tests/test_more.py::NumericRangeTests::test_eq_above_maxsize",
+  "tests/test_more.py::NumericRangeTests::test_eq_above_maxsize",
+  "tests/test_more.py::NumericRangeTests::test_eq_above_maxsize",
+  "tests/test_more.py::NumericRangeTests::test_hash_above_maxsize",
+  "tests/test_more.py::NumericRangeTests::test_hash_above_maxsize",
+  "tests/test_more.py::NumericRangeTests::test_hash_above_maxsize"
+ ]
+}

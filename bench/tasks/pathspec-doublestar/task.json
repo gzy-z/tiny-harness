@@ -20,7 +20,7 @@
  "gold_patch": "@@ -442,9 +442,10 @@ def __translate_segments(\n \t\t\t\t\t# Match whole path segment.\n \t\t\t\t\tout_parts.append('[^/]+')\n \n-\t\t\t\telif seg == '**\\\\':\n+\t\t\t\telif seg == '**\\\\' and i < end:\n \t\t\t\t\t# EDGE CASE: Git does not match a root path with `**\\` like it does\n-\t\t\t\t\t# `**`.\n+\t\t\t\t\t# `**`. A final `**\\` is a trailing backslash, which is handled\n+\t\t\t\t\t# below as an invalid pattern.\n \t\t\t\t\tout_parts.append('(?s:.+)')\n \n \t\t\t\telse:",
  "knife_note": "刀口同构：同一行同一条件（fail-test 引导实弹首战）",
  "exported_from": "E:\\桌面\\AI\\prey_batch\\a7478f499c @ HEAD",
- "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools",
  "baseline_full": [
   "tests/test_04_gitignore_spec.py::EscapedSlashTest::test_failures",
   "tests/test_04_gitignore_spec.py::EscapedSlashTest::test_failures",
