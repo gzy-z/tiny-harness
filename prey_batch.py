@@ -83,6 +83,15 @@ TASKS = [
     ("python-humanize/humanize", "984526c024", "#392 intcomma 大整数溢出"),
     ("python-humanize/humanize", "08cf2c3026", "#354 fractional 退化为 0/1 输出"),
     ("python-humanize/humanize", "823ad6096e", "#329 naturalsize 单位边界舍入进位"),
+    # 第七矿 more-itertools/more-itertools（Day31：纯算法零依赖+活跃修复期，
+    # 平铺布局无 src 税。25 条 bugfix 候选剔 merge 后淘 5 脉：
+    # 数学精度 1 + 参数校验 1 + 迭代边界 2 + falsey 边界 1）。
+    # 7df0f55010（变量名冲突）无测试改动=无指控书，弃。
+    ("more-itertools/more-itertools", "c629214760", "numeric_range 超 maxsize 相等与哈希"),
+    ("more-itertools/more-itertools", "fbd55137fe", "chunked_even chunk size 校验"),
+    ("more-itertools/more-itertools", "af341af7fd", "replace() 空迭代器泄 padding"),
+    ("more-itertools/more-itertools", "71e070b35d", "all_unique falsey key"),
+    ("more-itertools/more-itertools", "e6ce1b0f65", "peekable 负 step 切片边界"),
 ]
 
 
