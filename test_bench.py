@@ -306,3 +306,13 @@ def test_scratchpad_policy_branches(bench_env, monkeypatch):
     runs["demo"]["runs"][0]["verdict"] = "FAIL(1红)"
     p.write_text(json.dumps(runs), encoding="utf-8")
     assert bench_run._scratchpad_policy("demo") is True
+
+
+def test_vote_done_early_stop():
+    """Day31 投票早停五分支：2 胜/2 败即定（最多 3 轮最少 2 轮），1-1 续第三轮"""
+    from bench import run as bench_run
+    assert bench_run._vote_done(["PASS", "PASS"]) is True
+    assert bench_run._vote_done(["FAIL(8红)", "FAIL(3红)"]) is True
+    assert bench_run._vote_done(["PASS", "FAIL(8红)"]) is False
+    assert bench_run._vote_done(["PASS"]) is False
+    assert bench_run._vote_done(["FAIL", "PASS", "FAIL"]) is True

@@ -111,6 +111,12 @@ def _scratchpad_policy(tid):
     return not all(r["verdict"] == "PASS" for r in runs)   # 有非 PASS 轮 → 开
 
 
+def _vote_done(verdicts):
+    """3 轮 2 胜的早停判定：2 胜或 2 败即定（最多 3 轮最少 2 轮）。"""
+    n_pass = sum(1 for v in verdicts if v == "PASS")
+    return n_pass == 2 or len(verdicts) - n_pass == 2
+
+
 def run_one(tid, manifest):
     """复验猎杀：复制快照到 .work（原数据零接触）→ git 装弹 → debug_agent → 外壳终审。
     目录带时间戳唯一化——Windows 句柄残留会让 rmtree 静默失败（ignore_errors 吞错），
@@ -240,6 +246,36 @@ def main():
                 _save_run(tid, m["issue"], res2)
                 print(f"    补枪终审：{res2['verdict']} · {res2['tokens'] or 0:,} tokens")
         write_report(_load_runs(), "run")
+
+    elif mode == "--vote":
+        # 高方差任务多轮投票（Day31 双星四连败的根治方向）：单轮 verdict 被
+        # LLM 采样方差污染（同配置不同行为），3 轮 2 胜把方差在任务层吸收。
+        # 轮间不补枪（补枪与投票是两种兜底，混用浪费）；scratchpad 固定开
+        # （公平口径——不许因 results 落账让轮间配置漂移）
+        if not only:
+            print("⛔ --vote 需要指定任务：bench/run.py --vote <tid>")
+            return
+        m = dict(discover())[only]
+        os.environ.pop("TINYHARNESS_NO_SCRATCHPAD", None)   # 投票轮固定开
+        verdicts = []
+        for i in range(3):
+            res = run_one(tid=only, manifest=m)
+            _save_run(only, m["issue"], res)
+            verdicts.append(res["verdict"])
+            n_pass = sum(1 for v in verdicts if v == "PASS")
+            print(f"    投票第 {i + 1} 轮：{res['verdict']}（{n_pass} 胜 / "
+                  f"{len(verdicts) - n_pass} 败）· {res['tokens'] or 0:,} tokens")
+            if _vote_done(verdicts):                            # 早停：2 胜或 2 败已定
+                break
+        final = "PASS" if sum(1 for v in verdicts if v == "PASS") >= 2 else "FAIL"
+        print(f"\n🗳️ {only} 投票判定：{final}（{' vs '.join(verdicts)}）")
+        # 投票判定写进方差史 note（判定解读由人写）
+        runs = _load_runs()
+        runs.setdefault(only, {"issue": m["issue"], "runs": []})["vote"] = {
+            "verdict": final, "rounds": verdicts,
+            "ts": time.strftime("%m-%d %H:%M")}
+        (WORK / "results.json").write_text(
+            json.dumps(runs, ensure_ascii=False, indent=1), encoding="utf-8")
 
     elif mode == "--report":
         # 从持久层重建报表——补录/复盘用（战果落了盘，报表随时可重铸）
