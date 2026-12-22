@@ -361,6 +361,13 @@ def is_green(report):
     # 空收集不是绿："no tests ran" 意味着什么都没验证
     if "no tests ran" in low:
         return False
+    # 全跳过不是绿（自测 Day32 陷阱一咬雷——"no tests ran" 的孪生形态）：
+    # skipped>0 且 passed==0 = 指控全被 skip 掩护、零验证却判绿 →
+    # 第 0 轮自检 0 token 早退"宣布修好"（skip 掩护型假痊愈）
+    m_skip = re.search(r"(\d+) skipped\b", low)
+    m_pass = re.search(r"(\d+) passed\b", low)
+    if m_skip and (not m_pass or int(m_pass.group(1)) == 0):
+        return False
     # 状态行形态匹配（金标准 Day30 第五雷：裸子串 "failed" 查原文会漏大写
     # FAILED 行——大小写不对称，实战靠 -q 摘要的小写计数巧合兜底；统一
     # lower 裸查又会被 fail/error 命名的 PASSED 行误伤。治两风险的唯一

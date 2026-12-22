@@ -85,6 +85,11 @@ def test_is_green_death_forms():
     assert not is_green("ERROR: usage: pytest")            # 引擎没点火
     assert not is_green("SUBFAILED(path='a/') tests/x.py::t")   # subtest 失败
     assert not is_green("1 failed, 3 passed in 0.1s")      # 摘要计数
+    # 全跳过=零验证（Day32 自测陷阱一咬雷：skip 掩护型假痊愈——
+    # is_green 曾判绿致第 0 轮 0 token 早退"宣布修好"）
+    assert not is_green("2 skipped in 0.1s")               # 全 skip
+    assert not is_green("1 skipped in 0.02s")              # 单 skip 无 passed
+    assert is_green("5 passed, 2 skipped in 0.1s")         # 部分 skip 不误伤
     # 误伤防御（形态修的收益钉死）：fail/error 命名的测试通过不许误判红
     assert is_green("tests/test_failed_case.py::test_error_handling PASSED\n"
                     "2 passed in 0.1s")
