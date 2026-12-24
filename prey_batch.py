@@ -92,6 +92,13 @@ TASKS = [
     ("more-itertools/more-itertools", "af341af7fd", "replace() 空迭代器泄 padding"),
     ("more-itertools/more-itertools", "71e070b35d", "all_unique falsey key"),
     ("more-itertools/more-itertools", "e6ce1b0f65", "peekable 负 step 切片边界"),
+    # 第八矿 andialbrecht/sqlparse（Day32：纯 Python 零依赖+2024-26 连续修复期，
+    # SQL 词法/分组/分割 bug。六脉全合格取五：e92a032c81 金刀 1 行做备胎）
+    ("andialbrecht/sqlparse", "f66d12c245", "#332 点分名超两段 get_real_name"),
+    ("andialbrecht/sqlparse", "111b35cffc", "CREATE TABLE AS 小写 as 漏函数分组"),
+    ("andialbrecht/sqlparse", "5ca50a2ee9", "#826 BEGIN TRANSACTION 分割"),
+    ("andialbrecht/sqlparse", "1a3bfbd50b", "#809 BEGIN...END 内分号误分割"),
+    ("andialbrecht/sqlparse", "53ff44b53e", "输出格式化器反斜杠未转义"),
 ]
 
 
