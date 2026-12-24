@@ -13,7 +13,7 @@
  "gold_patch": "@@ -4,11 +4,19 @@\n def add_uppercase_char(char_list: list[tuple[str, str]]) -> list[tuple[str, str]]:\n     \"\"\" Given a replacement char list, this adds uppercase chars to the list \"\"\"\n \n+    # Collect additions to avoid modifying input during iteration\n+    # and ensure atomicity on error\n+    insertions = []\n     for item in char_list:\n         char, xlate = item\n         upper_dict = char.upper(), xlate.capitalize()\n         if upper_dict not in char_list and char != upper_dict[0]:\n-            char_list.insert(0, upper_dict)\n+            insertions.append(upper_dict)\n+\n+    # Apply all insertions to original list (maintains documented in-place modification)\n+    for upper_dict in insertions:\n+        char_list.insert(0, upper_dict)\n+\n     return char_list\n \n ",
  "knife_note": "两阶段校验 vs 上游延迟落盘——同构异曲",
  "exported_from": "E:\\桌面\\AI\\prey\\slugify194 @ 6032c0c",
- "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse、Day33 深夜第九矿 tomlkit",
  "baseline_full": [
   "test_add_uppercase_error.py::TestAddUppercaseCharAtomicity::test_list_unmodified_on_unpack_error"
  ]

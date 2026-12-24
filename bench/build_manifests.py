@@ -176,6 +176,32 @@ TASKS = {
                              tests=["tests/test_format.py"], api_file="c_53ff44b53e.json",
                              note="刀口同构：先转义反斜杠防引号逃逸（xfailed 冤案平反脉）",
                              armed_dir="53ff44b53e"),
+    # 第九矿 tomlkit（Day33 深夜：4/5 首见矿内 FAIL——#732 复杂度墙进集留投票样本）
+    "tomlkit-695": dict(repo="python-poetry/tomlkit", fix_sha="dee4dccd45",
+                         parent_sha="bb7cdd58ac", issue="#695 Float 无位数取整整数",
+                         tests=["tests/test_items.py"], api_file="c_dee4dccd45.json",
+                         note="刀口同构：round 返回整数态",
+                         armed_dir="dee4dccd45"),
+    "tomlkit-610": dict(repo="python-poetry/tomlkit", fix_sha="f466807e25",
+                         parent_sha="0518af2539", issue="#610 整数下划线字符串保留",
+                         tests=["tests/test_api.py"], api_file="c_f466807e25.json",
+                         note="刀口同构：parse 保留 trivia 下划线",
+                         armed_dir="f466807e25"),
+    "tomlkit-539": dict(repo="python-poetry/tomlkit", fix_sha="096148f894",
+                         parent_sha="5fe4329fee", issue="#539 多行串裸回车转义拒绝",
+                         tests=["tests/test_api.py"], api_file="c_096148f894.json",
+                         note="刀口同构：裸 CR 转义/拒绝双路",
+                         armed_dir="096148f894"),
+    "tomlkit-732": dict(repo="python-poetry/tomlkit", fix_sha="87fc86a8d1",
+                         parent_sha="3cdcbde4f3", issue="#732 删内联表嵌套点键后无效 TOML",
+                         tests=["tests/test_items.py"], api_file="c_87fc86a8d1.json",
+                         note="FAIL 复杂度墙：24 行容器重构超预算（首见矿内 FAIL 诚实收案）",
+                         armed_dir="87fc86a8d1"),
+    "tomlkit-642": dict(repo="python-poetry/tomlkit", fix_sha="c07c0c15c4",
+                         parent_sha="8c30fc17d9", issue="#642 CRLF 混合换行行列表报错",
+                         tests=["tests/test_parser.py"], api_file="c_c07c0c15c4.json",
+                         note="刀口同构：行列号按实际换行计算",
+                         armed_dir="c07c0c15c4"),
 }
 
 
@@ -221,7 +247,7 @@ def main():
             "exported_from": meta.get("exported_from",
                                       rf"E:\桌面\AI\prey_batch\{meta.get('armed_dir')} @ HEAD"),
             "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），"
-                      "Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse",
+                      "Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse、Day33 深夜第九矿 tomlkit",
         }
         (BENCH / "tasks" / tid / "task.json").write_text(
             json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")

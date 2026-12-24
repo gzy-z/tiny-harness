@@ -1,0 +1,18 @@
+{
+ "id": "tomlkit-642",
+ "repo": "python-poetry/tomlkit",
+ "fix_sha": "c07c0c15c4",
+ "parent_sha": "8c30fc17d9",
+ "issue": "#642 CRLF 混合换行行列表报错",
+ "tests": [
+  "tests/test_parser.py"
+ ],
+ "accusations": [
+  "tests/test_parser.py::test_parser_reports_the_same_position_regardless_of_line_ending[/r/n]",
+  "tests/test_parser.py::test_parser_reports_the_right_position_for_mixed_line_endings"
+ ],
+ "gold_patch": "@@ -230,11 +230,16 @@ def parse_error(\n         return exception(line, col, *args, **kwargs)\n \n     def _to_linecol(self) -> tuple[int, int]:\n+        # `keepends` keeps each line's own terminator inside its length: a \"\\r\\n\"\n+        # break occupies two characters, and assuming a single one made the\n+        # running offset fall one behind per CRLF line, so an error later in the\n+        # document was reported on the wrong line and column.\n+        lines = self.splitlines(keepends=True)\n         cur = 0\n-        for i, line in enumerate(self.splitlines()):\n-            if cur + len(line) + 1 > self.idx:\n+        for i, line in enumerate(lines):\n+            if cur + len(line) > self.idx:\n                 return (i + 1, self.idx - cur)\n \n-            cur += len(line) + 1\n+            cur += len(line)\n \n-        return len(self.splitlines()), 0\n+        return len(lines), 0",
+ "knife_note": "刀口同构：行列号按实际换行计算",
+ "exported_from": "E:\\桌面\\AI\\prey_batch\\c07c0c15c4 @ HEAD",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse、Day33 深夜第九矿 tomlkit"
+}

@@ -13,7 +13,7 @@
  "gold_patch": "@@ -727,10 +727,11 @@ def _handle_field(self, field):\n             self._group_index += 1\n             conv[group] = percentage\n         elif type == \"f\":\n-            s = r\"\\d*\\.\\d+\"\n+            # precision 0 formats without a decimal point (e.g. format(20.0, \".0f\") == \"20\")\n+            s = r\"\\d+\" if format.get(\"precision\") == \"0\" else r\"\\d*\\.\\d+\"\n             conv[group] = convert_first(float)\n         elif type == \"F\":\n-            s = r\"\\d*\\.\\d+\"\n+            s = r\"\\d+\" if format.get(\"precision\") == \"0\" else r\"\\d*\\.\\d+\"\n             conv[group] = convert_first(Decimal)\n         elif type == \"e\":\n             s = r\"\\d*\\.\\d+[eE][-+]?\\d+|nan|NAN|[-+]?inf|[-+]?INF\"",
  "knife_note": "刀口同构：precision==0 时正则换 \\d+（if 语句 vs 上游三元）",
  "exported_from": "E:\\桌面\\AI\\prey_batch\\b0c9f0e2f5 @ HEAD",
- "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse、Day33 深夜第九矿 tomlkit",
  "baseline_full": [
   "tests/test_parse.py::test_numbers"
  ]

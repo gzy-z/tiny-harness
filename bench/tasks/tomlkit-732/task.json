@@ -1,0 +1,21 @@
+{
+ "id": "tomlkit-732",
+ "repo": "python-poetry/tomlkit",
+ "fix_sha": "87fc86a8d1",
+ "parent_sha": "3cdcbde4f3",
+ "issue": "#732 删内联表嵌套点键后无效 TOML",
+ "tests": [
+  "tests/test_items.py"
+ ],
+ "accusations": [
+  "tests/test_items.py::test_deleting_one_of_several_nested_dotted_keys_inside_inline_table[a",
+  "tests/test_items.py::test_deleting_one_of_several_nested_dotted_keys_inside_inline_table[a",
+  "tests/test_items.py::test_deleting_one_of_several_nested_dotted_keys_inside_inline_table[a",
+  "tests/test_items.py::test_deleting_one_of_several_nested_dotted_keys_inside_inline_table[a",
+  "tests/test_items.py::test_deleting_one_of_several_nested_dotted_keys_inside_inline_table[a"
+ ],
+ "gold_patch": "@@ -1156,6 +1156,10 @@ def __init__(self, container: Container, indices: tuple[int, ...]) -> None:\n         self._internal_container = Container(True)\n         self._tables: list[Table] = []\n         self._tables_map: dict[Key, list[int]] = {}\n+        # Set when this proxy is looked up through another proxy. Its tables\n+        # then sit both in that proxy's merged container and in the parent's\n+        # real tables, so removing one must update both.\n+        self._parent: OutOfOrderTableProxy | None = None\n \n         for i in indices:\n             _, _item = self._container._body[i]\n@@ -1236,7 +1240,10 @@ def __getitem__(self, key: Key | str) -> Any:\n         if key not in self._internal_container:\n             raise NonExistentKey(key)\n \n-        return self._internal_container[key]\n+        value = self._internal_container[key]\n+        if isinstance(value, OutOfOrderTableProxy):\n+            value._parent = self\n+        return value\n \n     def __setitem__(self, key: Key | str, value: Any) -> None:\n         from .items import item as _item_fn\n@@ -1297,6 +1304,21 @@ def _remove_table(self, table: Table) -> None:\n             if body_item[1] is table:\n                 self._container._remove_at(idx)\n                 break\n+        if self._parent is not None:\n+            # self._container is only the parent proxy's merged container,\n+            # which is not rendered: remove the table from the parent's real\n+            # table that holds it too.\n+            self._parent._remove_child_table(table)\n+\n+    def _remove_child_table(self, table: Table) -> None:\n+        \"\"\"Remove table from the part of this proxy that holds it\"\"\"\n+        for part in self._tables:\n+            for idx, body_item in enumerate(part.value._body):\n+                if body_item[1] is table:\n+                    part.value._remove_at(idx)\n+                    if not part and len(self._tables) > 1:\n+                        self._remove_table(part)\n+                    return\n \n     def __delitem__(self, key: Key | str) -> None:\n         _key: Key = key if isinstance(key, Key) else SingleKey(key)",
+ "knife_note": "FAIL 复杂度墙：24 行容器重构超预算（首见矿内 FAIL 诚实收案）",
+ "exported_from": "E:\\桌面\\AI\\prey_batch\\87fc86a8d1 @ HEAD",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse、Day33 深夜第九矿 tomlkit"
+}

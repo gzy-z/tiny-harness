@@ -1,0 +1,1 @@
+{"tests": ["tests/test_api.py"], "accusations": ["tests/test_api.py::test_create_string[kwargs18-My/rString-\"\"\"My//rString\"\"\"]", "tests/test_api.py::test_create_string_with_invalid_characters[kwargs8-My/rString]", "tests/test_api.py::test_create_string_with_invalid_characters[kwargs9-My/r/nMy/rString]"]}

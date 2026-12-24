@@ -1,0 +1,1 @@
+{"tests": ["tests/test_parser.py"], "accusations": ["tests/test_parser.py::test_parser_reports_the_same_position_regardless_of_line_ending[/r/n]", "tests/test_parser.py::test_parser_reports_the_right_position_for_mixed_line_endings"]}

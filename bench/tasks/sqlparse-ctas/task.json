@@ -13,7 +13,7 @@
  "gold_patch": "@@ -381,7 +381,7 @@ def group_functions(tlist):\n             has_create = True\n         if tmp_token.value.upper() == 'TABLE':\n             has_table = True\n-        if tmp_token.value == 'AS':\n+        if tmp_token.value.upper() == 'AS':\n             has_as = True\n     if has_create and has_table and not has_as:\n         return",
  "knife_note": "刀口与人类一字不差（.upper() == AS 同行——第九例）",
  "exported_from": "E:\\桌面\\AI\\prey_batch\\111b35cffc @ HEAD",
- "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse、Day33 深夜第九矿 tomlkit",
  "baseline_full": [
   "tests/test_grouping.py::test_grouping_alias_ctas_lowercase_as"
  ]

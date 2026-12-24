@@ -1,0 +1,19 @@
+{
+ "id": "tomlkit-539",
+ "repo": "python-poetry/tomlkit",
+ "fix_sha": "096148f894",
+ "parent_sha": "5fe4329fee",
+ "issue": "#539 多行串裸回车转义拒绝",
+ "tests": [
+  "tests/test_api.py"
+ ],
+ "accusations": [
+  "tests/test_api.py::test_create_string[kwargs18-My/rString-\"\"\"My//rString\"\"\"]",
+  "tests/test_api.py::test_create_string_with_invalid_characters[kwargs8-My/rString]",
+  "tests/test_api.py::test_create_string_with_invalid_characters[kwargs9-My/r/nMy/rString]"
+ ],
+ "gold_patch": "@@ -255,6 +255,12 @@ def _format_time(value: time) -> str:\n     return s\n \n \n+# A carriage return that is not the CR of a CRLF line ending. Inside a multiline\n+# string only a raw line feed or a CRLF pair is a valid line ending; a lone CR is\n+# a control character that a basic string must escape.\n+_BARE_CR = re.compile(r\"\\r(?!\\n)\")\n+\n+\n class StringType(Enum):\n     # Single Line Basic\n     SLB = '\"'\n@@ -290,12 +296,13 @@ def escaped_sequences(self) -> Collection[str]:\n     def invalid_sequences(self) -> Collection[str]:\n         # https://toml.io/en/v1.0.0#string\n         forbidden_in_literal = CONTROL_CHARS - {\"\\t\"}\n-        allowed_in_multiline = {\"\\n\", \"\\r\"}\n+        # CR stays forbidden in multiline: the value is checked with CRLF\n+        # pairs collapsed, so any remaining CR is a lone control character\n         return {\n             StringType.SLB: (),\n             StringType.MLB: (),\n             StringType.SLL: forbidden_in_literal | {\"'\"},\n-            StringType.MLL: (forbidden_in_literal | {\"'''\"}) - allowed_in_multiline,\n+            StringType.MLL: (forbidden_in_literal | {\"'''\"}) - {\"\\n\"},\n         }[self]\n \n     @property\n@@ -2293,12 +2300,17 @@ def from_raw(\n         value = decode(value)\n \n         invalid = type_.invalid_sequences\n-        if any(c in value for c in invalid):\n+        # collapse CRLF line endings so only a lone CR trips the CR check\n+        checked = value.replace(\"\\r\\n\", \"\\n\")\n+        if any(c in checked for c in invalid):\n             raise InvalidStringError(value, invalid, type_.value)\n \n         escaped = type_.escaped_sequences\n         string_value = escape_string(value, escaped) if escape and escaped else value\n \n+        if type_ is StringType.MLB and escape:\n+            string_value = _BARE_CR.sub(r\"\\\\r\", string_value)\n+\n         if type_.is_multiline() and string_value[:1] in (\"\\n\", \"\\r\"):\n             # A newline immediately following the opening delimiter of a\n             # multiline string is trimmed by the parser, so a value that",
+ "knife_note": "刀口同构：裸 CR 转义/拒绝双路",
+ "exported_from": "E:\\桌面\\AI\\prey_batch\\096148f894 @ HEAD",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse、Day33 深夜第九矿 tomlkit"
+}

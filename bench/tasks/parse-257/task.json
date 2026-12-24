@@ -16,7 +16,7 @@
  "gold_patch": "@@ -286,7 +286,7 @@ def strf_date_convert(x, _, type):\n     elif is_date:\n         return dt.date()\n     elif is_time:\n-        return dt.time()\n+        return dt.timetz()\n     else:\n         raise ValueError(\"Datetime not a date nor a time?\")\n ",
  "knife_note": "刀口与人类一字不差（dt.time()→dt.timetz()）",
  "exported_from": "E:\\桌面\\AI\\prey_batch\\4e2b93a87f @ HEAD",
- "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse、Day33 深夜第九矿 tomlkit",
  "baseline_full": [
   "tests/test_parse.py::test_flexible_time_preserves_timezone[+0530]",
   "tests/test_parse.py::test_flexible_time_preserves_timezone[-0430]",

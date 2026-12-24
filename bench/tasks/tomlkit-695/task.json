@@ -1,0 +1,32 @@
+{
+ "id": "tomlkit-695",
+ "repo": "python-poetry/tomlkit",
+ "fix_sha": "dee4dccd45",
+ "parent_sha": "bb7cdd58ac",
+ "issue": "#695 Float 无位数取整整数",
+ "tests": [
+  "tests/test_items.py"
+ ],
+ "accusations": [
+  "tests/test_items.py::test_float_round_without_digits_returns_integer[omitted--3.5]",
+  "tests/test_items.py::test_float_round_without_digits_returns_integer[omitted--2.5]",
+  "tests/test_items.py::test_float_round_without_digits_returns_integer[omitted-2.5]",
+  "tests/test_items.py::test_float_round_without_digits_returns_integer[omitted-3.5]",
+  "tests/test_items.py::test_float_round_without_digits_returns_integer[none--3.5]",
+  "tests/test_items.py::test_float_round_without_digits_returns_integer[none--2.5]",
+  "tests/test_items.py::test_float_round_without_digits_returns_integer[none-2.5]",
+  "tests/test_items.py::test_float_round_without_digits_returns_integer[none-3.5]",
+  "tests/test_items.py::test_float_round_without_digits_returns_integer[direct--3.5]",
+  "tests/test_items.py::test_float_round_without_digits_returns_integer[direct--2.5]",
+  "tests/test_items.py::test_float_round_without_digits_returns_integer[direct-2.5]",
+  "tests/test_items.py::test_float_round_without_digits_returns_integer[direct-3.5]",
+  "tests/test_items.py::test_float_round_nonfinite_raises[inf-OverflowError]",
+  "tests/test_items.py::test_float_round_nonfinite_raises[-inf-OverflowError]",
+  "tests/test_items.py::test_float_round_nonfinite_raises[nan-ValueError]",
+  "tests/test_items.py::test_float_round_to_integer_preserves_trivia"
+ ],
+ "gold_patch": "@@ -19,6 +19,7 @@\n from enum import Enum\n from typing import TYPE_CHECKING\n from typing import Any\n+from typing import SupportsIndex\n from typing import TypeVar\n from typing import overload\n \n@@ -970,7 +971,15 @@ def __rmul__(self, other: object) -> Float:\n             return result  # type: ignore[return-value]\n         return self._new(result)\n \n-    def __round__(self, ndigits: int = 0) -> Float:  # type: ignore[override]\n+    @overload\n+    def __round__(self, ndigits: None = None) -> Integer: ...\n+\n+    @overload\n+    def __round__(self, ndigits: SupportsIndex) -> Float: ...\n+\n+    def __round__(self, ndigits: SupportsIndex | None = None) -> Integer | Float:\n+        if ndigits is None:\n+            return Integer._new(self, float.__round__(self))  # type: ignore[arg-type]\n         return self._new(float.__round__(self, ndigits))\n \n     def __rpow__(self, other: object, mod: None = None) -> Float:",
+ "knife_note": "刀口同构：round 返回整数态",
+ "exported_from": "E:\\桌面\\AI\\prey_batch\\dee4dccd45 @ HEAD",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse、Day33 深夜第九矿 tomlkit"
+}

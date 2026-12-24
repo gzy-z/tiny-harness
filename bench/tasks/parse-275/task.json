@@ -54,7 +54,7 @@
  "gold_patch": "@@ -123,6 +123,9 @@ def __init__(self, offset, name):\n         self._offset = timedelta(minutes=offset)\n         self._name = name\n \n+    def __getinitargs__(self):\n+        return self._offset.total_seconds() / 60, self._name\n+\n     def __repr__(self):\n         return \"<%s %s %s>\" % (self.__class__.__name__, self._name, self._offset)\n ",
  "knife_note": "刀口同构异曲：__getinitargs__ 返回(分钟,name)",
  "exported_from": "E:\\桌面\\AI\\prey_batch\\bc1999b1eb @ HEAD",
- "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse、Day33 深夜第九矿 tomlkit",
  "baseline_full": [
   "tests/test_bugs.py::test_copying_datetime_results[{:ti}-2026-11-02T10:30:00Z-None]",
   "tests/test_bugs.py::test_copying_datetime_results[{:ti}-2026-11-02T10:30:00Z-0]",

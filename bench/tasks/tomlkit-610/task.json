@@ -1,0 +1,31 @@
+{
+ "id": "tomlkit-610",
+ "repo": "python-poetry/tomlkit",
+ "fix_sha": "f466807e25",
+ "parent_sha": "0518af2539",
+ "issue": "#610 整数下划线字符串保留",
+ "tests": [
+  "tests/test_api.py"
+ ],
+ "accusations": [
+  "tests/test_api.py::test_integer_preserves_grouping_underscores[1_000]",
+  "tests/test_api.py::test_integer_preserves_grouping_underscores[5_349_221]",
+  "tests/test_api.py::test_integer_preserves_grouping_underscores[+1_000]",
+  "tests/test_api.py::test_integer_preserves_grouping_underscores[-1_000]",
+  "tests/test_api.py::test_integer_preserves_grouping_underscores[0xdead_beef]",
+  "tests/test_api.py::test_integer_preserves_grouping_underscores[0xDEAD_BEEF]",
+  "tests/test_api.py::test_integer_preserves_grouping_underscores[0o7_7]",
+  "tests/test_api.py::test_integer_preserves_grouping_underscores[0b1_0]",
+  "tests/test_api.py::test_integer_emission_matches_parse[1_000]",
+  "tests/test_api.py::test_integer_emission_matches_parse[0xdead_beef]",
+  "tests/test_api.py::test_integer_emission_matches_parse[+1_000]",
+  "tests/test_api.py::test_integer_emission_matches_parse[0o7_7]",
+  "tests/test_api.py::test_integer_rejects_invalid_strings[01_2]",
+  "tests/test_api.py::test_integer_rejects_invalid_strings[",
+  "tests/test_api.py::test_integer_rejects_invalid_strings[1"
+ ],
+ "gold_patch": "@@ -2,6 +2,7 @@\n \n import contextlib\n import datetime as _datetime\n+import re\n \n from collections.abc import Iterable\n from collections.abc import Mapping\n@@ -114,8 +115,33 @@ def document() -> TOMLDocument:\n \n \n # Items\n+_INTEGER_RE = re.compile(\n+    r\"(?:\"\n+    r\"0x[0-9a-fA-F](?:_?[0-9a-fA-F])*\"  # hex: lowercase prefix only, no sign\n+    r\"|0o[0-7](?:_?[0-7])*\"  # octal: lowercase prefix only, no sign\n+    r\"|0b[01](?:_?[01])*\"  # binary: lowercase prefix only, no sign\n+    r\"|[+-]?(?:0|[1-9](?:_?[0-9])*)\"  # decimal: optional sign, no leading zeros\n+    r\")\"\n+)\n+\"\"\"Valid TOML v1.0.0 integer literals (https://toml.io/en/v1.0.0#integer).\n+\n+Underscores may only appear between digits; hex/octal/binary use a\n+lowercase prefix and take no sign, mirroring ``Parser._parse_number``.\n+\"\"\"\n+\n+\n def integer(raw: str | int) -> Integer:\n-    \"\"\"Create an integer item from a number or string.\"\"\"\n+    \"\"\"Create an integer item from a number or string.\n+\n+    When ``raw`` is a string it must be a valid TOML v1.0.0 integer\n+    literal; the original text is then preserved verbatim so grouping\n+    underscores (e.g. ``\"1_000\"``) survive ``dumps()``. Anything else\n+    raises ``ValueError``.\n+    \"\"\"\n+    if isinstance(raw, str):\n+        if not _INTEGER_RE.fullmatch(raw):\n+            raise ValueError(f\"Invalid TOML integer: {raw!r}\")\n+        return Integer(int(raw, 0), Trivia(), raw)\n     return item(int(raw))\n \n ",
+ "knife_note": "刀口同构：parse 保留 trivia 下划线",
+ "exported_from": "E:\\桌面\\AI\\prey_batch\\f466807e25 @ HEAD",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse、Day33 深夜第九矿 tomlkit"
+}
