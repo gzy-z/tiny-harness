@@ -14,7 +14,7 @@
  "gold_patch": "@@ -256,6 +256,7 @@ def naturaldelta(\n \n         return _ngettext(\"1 year, %d day\", \"1 year, %d days\", days) % days\n \n+    years = round(delta.days / 365)\n     return _ngettext(\"%d year\", \"%d years\", years).replace(\"%d\", \"%s\") % intcomma(years)\n \n ",
  "knife_note": "刀口同构：num_months≥6 进位 vs round(days/365)",
  "exported_from": "E:\\桌面\\AI\\prey_batch\\392aef707c @ HEAD",
- "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse",
  "baseline_full": [
   "tests/test_time.py::test_naturaldelta[test_input34-3",
   "tests/test_time.py::test_naturaldelta[test_input35-3"

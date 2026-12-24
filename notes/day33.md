@@ -1,0 +1,35 @@
+# Day 33 学习日报
+
+日期：2026-12-24（第八矿 sqlparse 五杀 + 第五方言 xfailed + Agent 三靶收敛）
+
+## 我今天学会了
+1. **第五方言（xfailed 误判）**：sqlparse 终审输出 `65 passed, 2 xfailed`——
+   **预期失败是合法绿态**，但 hunt 终审的裸子串 `"failed" not in vout` 撞上
+   "xfailed" 判 FAIL(0红)。修法：判定接 is_green 正源（形态匹配 Day30 已治
+   四族）——**同族漏网又双叒**：is_green 修形态时 grep 了 debug_agent 没扫
+   prey_batch，Day25 军规（修 bug 要 grep 全部同族调用点）第 N 次实证
+2. **平反的正确姿势**：state 恢复 `armed`（不是自定义标记——kill 只认 armed；
+   第六矿平反先走 --arm 重装自然回 armed，这次目录已全在直接改 armed 省
+   网络但差点绕弯——平反动作要对齐 kill 的准入判定）
+3. **零成本复验也是战果**：冤案平反后重杀 0 tokens——上轮修复残留工作区、
+   第 0 轮亲测全绿早退。终审 PASS 依据是外壳亲测（不是 Agent 自述）✓ 合法；
+   账目按两轮合计 42,538 诚实修正
+4. **Agent 自评闭环**：问 Agent"你有什么缺点"→ 它挖出 pytest.ini 覆盖缺口
+   （护甲的缝）→ 暴露三个行为缺点（调研不收敛/子预算/无人值守死锁）→
+   三靶护栏（通用收敛/子 Agent 推把/UNATTENDED 静默拒）→ 复问收敛出完整
+   答案（48k 耗尽打捞 → 33k 结构化自评，含"依赖外部护栏才停止"的行为学
+   自我描述）——**改进依据来自被改进者的自评**
+5. **agent.py main 化**：__main__ 守卫对齐 debug_agent（import 安全）+
+   UnboundLocal 坑（global show_thinking）+ EOF 优雅退场——工程惯例补课
+
+## 数据
+- **第八矿 sqlparse 五杀全 PASS**：n=24→**29**（八矿）· 本矿 215,329 tokens
+  （53ff44b53e 按两轮合计 42,538 计）
+- **字不差 4→9 例**（111b35cffc `.upper() == 'AS'` 同一行——第九例）+ 同构 4
+- 矿机第八修：hunt 终审接 is_green 正源（第五方言 xfailed）
+- Agent 三靶：收敛护栏三处 + 无人值守 + main 化（复跑实测收敛验证）· 哨兵 127
+- 第八矿静态化：bench 24→29 条（verify 全 OK）
+- 卡库 24→**29**（语义检索重启还差 21）
+
+## 明日菜单（Day 34）
+① 第九矿（卡库冲 50）② 博客四链接 ③ 简历占位符

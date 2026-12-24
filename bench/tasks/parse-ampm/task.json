@@ -13,7 +13,7 @@
  "gold_patch": "@@ -227,7 +227,9 @@ def date_convert(\n     if am is not None:\n         am = groups[am]\n         if am:\n-            am = am.strip()\n+            # matching is case-insensitive (re.IGNORECASE), so normalise the\n+            # captured meridiem before the case-sensitive conversion below\n+            am = am.strip().upper()\n         if am == \"AM\" and H == 12:\n             # correction for \"12\" hour functioning as \"0\" hour: 12:15 AM = 00:15 by 24 hr clock\n             H -= 12\n@@ -239,7 +241,7 @@ def date_convert(\n \n     if tz is not None:\n         tz = groups[tz]\n-    if tz == \"Z\":\n+    if tz and tz.strip().upper() == \"Z\":\n         tz = FixedTzOffset(0, \"UTC\")\n     elif tz:\n         tz = tz.strip()",
  "knife_note": "刀口同构：strip().upper() 归一化（tz and vs is not None and）",
  "exported_from": "E:\\桌面\\AI\\prey_batch\\bcf2f66197 @ HEAD",
- "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse",
  "baseline_full": [
   "tests/test_parse.py::test_datetimes"
  ]

@@ -15,7 +15,7 @@
  "gold_patch": "@@ -3484,7 +3484,12 @@ def replace(iterable, pred, substitutes, count=None, window_size=1):\n     # Add padding such that the number of windows matches the length of the\n     # iterable\n     it = chain(iterable, repeat(_marker, window_size - 1))\n-    windows = windowed(it, window_size)\n+    # Fill short windows with _marker (not the default None) so that the\n+    # marker-stripping below removes all padding. For an empty iterable the\n+    # padding is one item shorter than a window, so a default None fill would\n+    # survive and leak out as a spurious item (see locate() for the same\n+    # pattern).\n+    windows = windowed(it, window_size, fillvalue=_marker)\n \n     n = 0\n     for w in windows:",
  "knife_note": "刀口与人类一字不差（fillvalue=_marker 同行——第六例）",
  "exported_from": "E:\\桌面\\AI\\prey_batch\\af341af7fd @ HEAD",
- "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse",
  "baseline_full": [
   "tests/test_more.py::ReplaceTests::test_empty_iterable_window_size_match",
   "tests/test_more.py::ReplaceTests::test_empty_iterable_window_size",

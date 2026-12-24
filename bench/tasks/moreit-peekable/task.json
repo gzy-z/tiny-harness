@@ -13,7 +13,7 @@
  "gold_patch": "@@ -461,12 +461,24 @@ def _get_slice(self, index):\n \n         # If either the start or stop index is negative, we'll need to cache\n         # the rest of the iterable in order to slice from the right side.\n-        if (start < 0) or (stop < 0):\n+        # When step < 0 and stop is None, the slice stops at index 0 rather than\n+        # indexing from the right, so only items up to start must be cached.\n+        has_negative_index = (\n+            (index.start is not None and index.start < 0)\n+            or (index.stop is not None and index.stop < 0)\n+            or (step < 0 and index.start is None)\n+        )\n+        if has_negative_index:\n             self._cache.extend(self._it)\n         # Otherwise we'll need to find the rightmost index and cache to that\n         # point.\n         else:\n-            n = min(max(start, stop) + 1, maxsize)\n+            rightmost = (\n+                start\n+                if (step < 0 and index.stop is None)\n+                else max(start, stop)\n+            )\n+            n = min(rightmost + 1, maxsize)\n             cache_len = len(self._cache)\n             if n >= cache_len:\n                 self._cache.extend(islice(self._it, n - cache_len))",
  "knife_note": "刀口同构：负 step 省略 stop 只缓存到 start",
  "exported_from": "E:\\桌面\\AI\\prey_batch\\e6ce1b0f65 @ HEAD",
- "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse",
  "baseline_full": [
   "tests/test_more.py::PeekableTests::test_slicing_negative_step_omitted_stop"
  ]

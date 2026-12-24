@@ -17,7 +17,7 @@
  "gold_patch": "@@ -361,10 +361,12 @@ def fractional(value: NumberOrString) -> str:\n     frac = Fraction(number - whole_number).limit_denominator(1000)\n     numerator = frac.numerator\n     denominator = frac.denominator\n-    if whole_number and not numerator and denominator == 1:\n-        # this means that an integer was passed in\n-        # (or variants of that integer like 1.0000)\n-        return f\"{whole_number:.0f}\"\n+    if denominator == 1:\n+        # The fractional part reduced to a whole number: either an integer\n+        # was passed in (e.g. 1 or 1.0000, giving 0/1), or the fractional part\n+        # rounded up to 1/1 (e.g. 2.9999999). Fold it into the integer part\n+        # instead of emitting a degenerate \"0/1\" or \"2 1/1\".\n+        return f\"{whole_number + numerator:.0f}\"\n \n     if not whole_number:\n         return f\"{numerator:.0f}/{denominator:.0f}\"",
  "knife_note": "刀口与人类一字不差（denominator==1 两行，第四例）",
  "exported_from": "E:\\桌面\\AI\\prey_batch\\08cf2c3026 @ HEAD",
- "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse",
  "baseline_full": [
   "tests/test_number.py::test_fractional[0-0]",
   "tests/test_number.py::test_fractional[0.0-0]",

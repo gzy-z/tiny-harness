@@ -150,6 +150,32 @@ TASKS = {
                              tests=["tests/test_more.py"], api_file="c_e6ce1b0f65.json",
                              note="刀口同构：负 step 省略 stop 只缓存到 start",
                              armed_dir="e6ce1b0f65"),
+    # 第八矿 sqlparse（Day33 五杀：xfailed 第五方言平反矿——53ff 两轮合计）
+    "sqlparse-332": dict(repo="andialbrecht/sqlparse", fix_sha="f66d12c245",
+                          parent_sha="df8e28495a", issue="#332 点分名超两段 get_real_name",
+                          tests=["tests/test_parse.py"], api_file="c_f66d12c245.json",
+                          note="刀口同构异曲：锚最后一个点",
+                          armed_dir="f66d12c245"),
+    "sqlparse-ctas": dict(repo="andialbrecht/sqlparse", fix_sha="111b35cffc",
+                           parent_sha="f80af6a400", issue="CREATE TABLE AS 小写 as 漏函数分组",
+                           tests=["tests/test_grouping.py"], api_file="c_111b35cffc.json",
+                           note="刀口与人类一字不差（.upper() == AS 同行——第九例）",
+                           armed_dir="111b35cffc"),
+    "sqlparse-826": dict(repo="andialbrecht/sqlparse", fix_sha="5ca50a2ee9",
+                          parent_sha="acd8e5817b", issue="#826 BEGIN TRANSACTION 分割",
+                          tests=["tests/test_split.py"], api_file="c_5ca50a2ee9.json",
+                          note="刀口同构：BEGIN 后 transaction 词不进块",
+                          armed_dir="5ca50a2ee9"),
+    "sqlparse-809": dict(repo="andialbrecht/sqlparse", fix_sha="1a3bfbd50b",
+                          parent_sha="e92a032c81", issue="#809 BEGIN...END 内分号误分割",
+                          tests=["tests/test_split.py"], api_file="c_1a3bfbd50b.json",
+                          note="刀口同构：分号块内不分割",
+                          armed_dir="1a3bfbd50b"),
+    "sqlparse-escape": dict(repo="andialbrecht/sqlparse", fix_sha="53ff44b53e",
+                             parent_sha="e7d95d494c", issue="输出格式化器反斜杠未转义",
+                             tests=["tests/test_format.py"], api_file="c_53ff44b53e.json",
+                             note="刀口同构：先转义反斜杠防引号逃逸（xfailed 冤案平反脉）",
+                             armed_dir="53ff44b53e"),
 }
 
 
@@ -195,7 +221,7 @@ def main():
             "exported_from": meta.get("exported_from",
                                       rf"E:\桌面\AI\prey_batch\{meta.get('armed_dir')} @ HEAD"),
             "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），"
-                      "Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools",
+                      "Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse",
         }
         (BENCH / "tasks" / tid / "task.json").write_text(
             json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")

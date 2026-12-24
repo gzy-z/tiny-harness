@@ -1,0 +1,20 @@
+{
+ "id": "sqlparse-332",
+ "repo": "andialbrecht/sqlparse",
+ "fix_sha": "f66d12c245",
+ "parent_sha": "df8e28495a",
+ "issue": "#332 点分名超两段 get_real_name",
+ "tests": [
+  "tests/test_parse.py"
+ ],
+ "accusations": [
+  "tests/test_parse.py::test_get_real_name_multi_part_dotted"
+ ],
+ "gold_patch": "@@ -18,8 +18,11 @@ class NameAliasMixin:\n \n     def get_real_name(self):\n         \"\"\"Returns the real name (object name) of this identifier.\"\"\"\n-        # a.b\n-        dot_idx, _ = self.token_next_by(m=(T.Punctuation, '.'))\n+        # a.b.c -> real name is the component after the *last* dot\n+        dot_idx = None\n+        for idx, tok in enumerate(self.tokens):\n+            if tok.match(T.Punctuation, '.'):\n+                dot_idx = idx\n         return self._get_first_name(dot_idx, real_name=True)\n \n     def get_alias(self):",
+ "knife_note": "刀口同构异曲：锚最后一个点",
+ "exported_from": "E:\\桌面\\AI\\prey_batch\\f66d12c245 @ HEAD",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse",
+ "baseline_full": [
+  "tests/test_parse.py::test_get_real_name_multi_part_dotted"
+ ]
+}

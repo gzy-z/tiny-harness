@@ -1,0 +1,22 @@
+{
+ "id": "sqlparse-escape",
+ "repo": "andialbrecht/sqlparse",
+ "fix_sha": "53ff44b53e",
+ "parent_sha": "e7d95d494c",
+ "issue": "输出格式化器反斜杠未转义",
+ "tests": [
+  "tests/test_format.py"
+ ],
+ "accusations": [
+  "tests/test_format.py::TestOutputFormat::test_python_escapes_backslashes",
+  "tests/test_format.py::TestOutputFormat::test_php_escapes_backslashes"
+ ],
+ "gold_patch": "@@ -62,9 +62,11 @@ def _process(self, stream, varname, has_nl):\n                     yield sql.Token(T.Whitespace, after_lb)\n                 continue\n \n-            # Token has escape chars\n-            elif \"'\" in token.value:\n-                token.value = token.value.replace(\"'\", \"\\\\'\")\n+            # Escape backslashes before quotes so a backslash preceding a\n+            # quote cannot break out of the generated string literal\n+            # (GHSA-3496-9g83-7v6x).\n+            else:\n+                token.value = token.value.replace('\\\\', '\\\\\\\\').replace(\"'\", \"\\\\'\")\n \n             # Put the token\n             yield sql.Token(T.Text, token.value)\n@@ -111,9 +113,11 @@ def _process(self, stream, varname, has_nl):\n                     yield sql.Token(T.Whitespace, after_lb)\n                 continue\n \n-            # Token has escape chars\n-            elif '\"' in token.value:\n-                token.value = token.value.replace('\"', '\\\\\"')\n+            # Escape backslashes before quotes so a backslash preceding a\n+            # quote cannot break out of the generated string literal\n+            # (GHSA-3496-9g83-7v6x).\n+            else:\n+                token.value = token.value.replace('\\\\', '\\\\\\\\').replace('\"', '\\\\\"')\n \n             # Put the token\n             yield sql.Token(T.Text, token.value)",
+ "knife_note": "刀口同构：先转义反斜杠防引号逃逸（xfailed 冤案平反脉）",
+ "exported_from": "E:\\桌面\\AI\\prey_batch\\53ff44b53e @ HEAD",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse",
+ "baseline_full": [
+  "tests/test_format.py::TestOutputFormat::test_python_escapes_backslashes",
+  "tests/test_format.py::TestOutputFormat::test_php_escapes_backslashes"
+ ]
+}

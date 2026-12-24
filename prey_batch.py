@@ -449,7 +449,12 @@ def hunt(d, test_paths, label):
     vout = v.stdout or ""
     failed = extract_failed(vout)
     n_pass = len(re.findall(r"passed", vout))
-    verdict = "PASS" if ("failed" not in vout and n_pass > 0) else f"FAIL({len(failed)}红)"
+    # 判定接 is_green 正源（Day32 第五方言 xfailed：旧裸子串 "failed" not in
+    # 撞上 "2 xfailed"（预期失败=合法绿态）误判 FAIL(0红)——is_green 已修
+    # 形态匹配（Day30 五雷），但本调用点没跟上，同族漏网又一例：
+    # Day25 军规"修 bug 要 grep 全部同族调用点"的再实证）
+    from debug_agent import is_green
+    verdict = "PASS" if (is_green(vout) and n_pass > 0) else f"FAIL({len(failed)}红)"
     diff = subprocess.run(["git", "diff", "--stat"], cwd=d, text=True,
                           capture_output=True, encoding="utf-8").stdout.strip()
     diff = diff.split("\n")[-1] if diff else "无改动"

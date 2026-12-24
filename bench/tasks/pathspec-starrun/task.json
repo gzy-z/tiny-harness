@@ -30,7 +30,7 @@
  "gold_patch": "@@ -293,12 +293,14 @@ def pattern_to_regex(\n \n \t\t# A terminal directory globstar with a concrete prefix must consume a\n \t\t# descendant segment before the directory marker. Keep this semantic bit\n-\t\t# separate from normalized segments, which collapse adjacent ``**``.\n+\t\t# separate from normalized segments, which collapse adjacent ``**``. A run\n+\t\t# of three or more asterisks is a globstar too (e.g., ``d/***/``).\n+\t\tstar_segs = _collapse_star_runs(orig_segs)\n \t\trequires_dir_descendant = (\n \t\t\tis_dir_pattern\n-\t\t\tand len(orig_segs) > 2\n-\t\t\tand orig_segs[-2] == '**'\n-\t\t\tand any(seg not in ('', '**') for seg in orig_segs[:-2])\n+\t\t\tand len(star_segs) > 2\n+\t\t\tand star_segs[-2] == '**'\n+\t\t\tand any(seg not in ('', '**') for seg in star_segs[:-2])\n \t\t)\n \n \t\t# Normalize pattern to make processing easier.",
  "knife_note": "刀口同构：_collapse_star_runs 同函数同调用点（撞名）",
  "exported_from": "E:\\桌面\\AI\\prey_batch\\7ff6529d39 @ HEAD",
- "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse",
  "baseline_full": [
   "tests/test_06_gitignore.py::GitIgnoreSpecIssue137Test::test_c",
   "tests/test_06_gitignore.py::GitIgnoreSpecIssue137Test::test_c",

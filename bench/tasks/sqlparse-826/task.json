@@ -1,0 +1,22 @@
+{
+ "id": "sqlparse-826",
+ "repo": "andialbrecht/sqlparse",
+ "fix_sha": "5ca50a2ee9",
+ "parent_sha": "acd8e5817b",
+ "issue": "#826 BEGIN TRANSACTION 分割",
+ "tests": [
+  "tests/test_split.py"
+ ],
+ "accusations": [
+  "tests/test_split.py::test_split_begin_transaction",
+  "tests/test_split.py::test_split_begin_transaction_formatted"
+ ],
+ "gold_patch": "@@ -61,6 +61,17 @@ def _change_splitlevel(self, ttype, value):\n                 return 1\n             return 0\n \n+        # Issue826: If we see a transaction keyword after BEGIN,\n+        # it's a transaction statement, not a block.\n+        if self._seen_begin and \\\n+                (ttype is T.Keyword or ttype is T.Name) and \\\n+                unified in ('TRANSACTION', 'WORK', 'TRAN',\n+                            'DISTRIBUTED', 'DEFERRED',\n+                            'IMMEDIATE', 'EXCLUSIVE'):\n+            self._begin_depth = max(0, self._begin_depth - 1)\n+            self._seen_begin = False\n+            return 0\n+\n         # BEGIN and CASE/WHEN both end with END\n         if unified == 'END':\n             if not self._in_case:\n@@ -121,7 +132,7 @@ def process(self, stream):\n                     self.consume_ws = True\n             elif ttype is T.Keyword and value.split()[0] == 'GO':\n                 self.consume_ws = True\n-            elif (ttype not in (T.Whitespace, T.Comment.Single,\n+            elif (ttype not in (T.Whitespace, T.Newline, T.Comment.Single,\n                                 T.Comment.Multiline)\n                   and not (ttype is T.Keyword and value.upper() == 'BEGIN')):\n                 # Reset _seen_begin if we see a non-whitespace, non-comment",
+ "knife_note": "刀口同构：BEGIN 后 transaction 词不进块",
+ "exported_from": "E:\\桌面\\AI\\prey_batch\\5ca50a2ee9 @ HEAD",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse",
+ "baseline_full": [
+  "tests/test_split.py::test_split_begin_transaction",
+  "tests/test_split.py::test_split_begin_transaction_formatted"
+ ]
+}

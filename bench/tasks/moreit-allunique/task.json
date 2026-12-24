@@ -13,7 +13,7 @@
  "gold_patch": "@@ -4279,7 +4279,7 @@ def all_unique(iterable, key=None):\n     seenset_add = seenset.add\n     seenlist = []\n     seenlist_add = seenlist.append\n-    for element in map(key, iterable) if key else iterable:\n+    for element in map(key, iterable) if key is not None else iterable:\n         try:\n             if element in seenset:\n                 return False",
  "knife_note": "刀口与人类一字不差（key is not None 同行——第七例）",
  "exported_from": "E:\\桌面\\AI\\prey_batch\\71e070b35d @ HEAD",
- "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse",
  "baseline_full": [
   "tests/test_more.py::AllUniqueTests::test_falsey_key_is_honoured"
  ]

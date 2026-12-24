@@ -14,7 +14,7 @@
  "gold_patch": "@@ -4627,6 +4627,11 @@ def chunked_even(iterable, n):\n     [[1, 2, 3], [4, 5, 6], [7]]\n \n     \"\"\"\n+    if n < 0:\n+        raise ValueError('n must be at least 0')\n+    if n == 0:\n+        return\n+\n     iterator = iter(iterable)\n \n     # Initialize a buffer to process the chunks while keeping",
  "knife_note": "刀口与人类一字不差（n<0 抛错三行同文案——第五例）",
  "exported_from": "E:\\桌面\\AI\\prey_batch\\fbd55137fe @ HEAD",
- "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools",
+ "origin": "SWE-bench 配方：父提交病体 + 修复提交指控书；静态化于 Day25（双矿），Day29 扩第六矿 humanize（src 布局五杀）+ 补五矿 tabulate/pathspec，Day31 第七矿 more-itertools、Day33 第八矿 sqlparse",
  "baseline_full": [
   "tests/test_more.py::ChunkedEvenTests::test_negative_chunk_size",
   "tests/test_more.py::ChunkedEvenTests::test_zero_chunk_size"

@@ -35,12 +35,17 @@
 | batch-984526c024 | #392 intcomma 大整数溢出 | 28,499 | PASS |  1 file changed, 4 insertions(+), 3 deletions(-) |
 | batch-08cf2c3026 | #354 fractional 退化为 0/1 输出 | 33,942 | PASS |  1 file changed, 2 insertions(+), 2 deletions(-) |
 | batch-823ad6096e | #329 naturalsize 单位边界舍入进位 | 44,640 | PASS |  1 file changed, 4 insertions(+) |
+| batch-c629214760 | numeric_range 超 maxsize 相等与哈希 | 54,968 | PASS |  1 file changed, 3 insertions(+), 3 deletions(-) |
 | batch-fbd55137fe | chunked_even chunk size 校验 | 39,558 | PASS |  1 file changed, 5 insertions(+) |
 | batch-af341af7fd | replace() 空迭代器泄 padding | 49,864 | PASS |  1 file changed, 1 insertion(+), 1 deletion(-) |
 | batch-71e070b35d | all_unique falsey key | 18,636 | PASS |  1 file changed, 1 insertion(+), 1 deletion(-) |
 | batch-e6ce1b0f65 | peekable 负 step 切片边界 | 46,160 | PASS |  1 file changed, 8 insertions(+), 1 deletion(-) |
-| batch-c629214760 | numeric_range 超 maxsize 相等与哈希 | 54,968 | PASS | 刀口与人类一字不差（len→_len 三处缓存属性绕 OverflowError——第八例，方言第四态平反脉） |
+| batch-f66d12c245 | #332 点分名超两段 get_real_name | 45,205 | PASS | 刀口同构异曲：token_next_by 循环锚最后一个点 vs 上游 enumerate 扫（语义同达） |
+| batch-111b35cffc | CREATE TABLE AS 小写 as 漏函数分组 | 35,912 | PASS | 刀口与人类一字不差（.upper() == 'AS' 同一行——第九例） |
+| batch-5ca50a2ee9 | #826 BEGIN TRANSACTION 分割 | 48,017 | PASS | 刀口同构：BEGIN 后 transaction 词不进块（扩 elif 条件 vs 上游 _seen_begin 状态机） |
+| batch-1a3bfbd50b | #809 BEGIN...END 内分号误分割 | 43,657 | PASS | 刀口同构：分号块内不分割（Agent 注释改造+状态跟踪 vs 上游 _begin_depth 状态机） |
+| batch-53ff44b53e | 输出格式化器反斜杠未转义 | 0 | PASS |  1 file changed, 4 insertions(+), 2 deletions(-) |
 
-**真实修复率：24/24**（含手工两杀）
+**真实修复率：29/29**（含手工两杀）
 
-> 生成时间 2026-12-22 02:24 · 判定解读由人写（数据不说话，人说话）
+> 生成时间 2026-12-24 19:03 · 判定解读由人写（数据不说话，人说话）
