@@ -153,6 +153,11 @@ def run_command(cmd: str) -> str:
     """
     # ---- 确认门：危险命令先问人 ----
     if is_dangerous(cmd):
+        if os.environ.get("TINYHARNESS_UNATTENDED"):
+            # 无人值守模式（管道/CI，Day32 实测）：没有终端可以问——静默拒绝
+            # 且文案点明原因（fail-closed 哲学不破：无人 ≠ 放行，无人 = 拒）
+            return (f"无人值守模式：危险命令一律拒绝（{cmd}）。"
+                    "请改用只读工具（read_file/list_dir/grep）完成同类调查。")
         try:
             answer = input(f"\n⚠️  Agent 想执行可能有危险的命令:\n   {cmd}\n   输入 y 放行，其他任意键拒绝: ")
         except (OSError, EOFError):

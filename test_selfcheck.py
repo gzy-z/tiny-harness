@@ -258,3 +258,35 @@ def test_arm_debug_tools_idempotent_and_switch(monkeypatch):
     assert not any(t["function"]["name"] == "note_hypothesis"
                    for t in debug_agent.DEBUG_TOOLS)          # 开关关：菜单不挂
     monkeypatch.delenv("TINYHARNESS_NO_SCRATCHPAD")
+
+
+# ---------- Day32 Agent 更新三靶（子Agent/通用护栏/无人值守） ----------
+
+def test_recon_converge_guardrail():
+    """子 Agent 调研收敛护栏（三问实测：spawn 两轮 8 圈无产出——读到上头不收尾）"""
+    import subagent
+    g = subagent._recon_converge_factory()
+    assert g({'read_file': 3}) is None
+    nudge = g({'read_file': 4, 'list_dir': 2})
+    assert nudge and '立即停止探索' in nudge
+    assert g({'read_file': 99}) is None          # 只触发一次
+
+
+def test_answer_nudge_guardrail_import_safe():
+    """通用回答推把护栏 + agent.py import 安全（__main__ 守卫——
+    曾无守卫：from agent import 直接触发 REPL 的 input 循环 EOFError）"""
+    import agent
+    g = agent._answer_nudge_factory()
+    assert g({'read_file': 3, 'grep': 1}) is None
+    n = g({'read_file': 4, 'grep': 2})
+    assert n and '结论性回答' in n
+    assert g({'read_file': 99}) is None
+
+
+def test_run_command_unattended_mode(monkeypatch):
+    """无人值守静默拒：TINYHARNESS_UNATTENDED=1 时危险命令不 input 直接拒，
+    文案指路只读工具（fail-closed 哲学不破：无人 ≠ 放行）"""
+    import os, tools
+    monkeypatch.setenv('TINYHARNESS_UNATTENDED', '1')
+    r = tools.run_command('del important.txt')
+    assert '无人值守模式' in r and '拒绝' in r and '只读工具' in r

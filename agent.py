@@ -65,53 +65,89 @@ def context_meter(messages, window=128000):
           f"{bar} {est / window:.1%}")
 
 
+# ---------------- 通用任务收敛护栏（Day32 三问实测：调研 10 圈耗尽无结论）----------------
+# 猎杀护栏（假设树/下刀时机）只挂在 debug_agent——通用 REPL 的调研型问题
+# 原样复现"读到上头不收尾"。此护栏治调研不收敛：读 ≥6 处还没停下作答
+# → 推一把"证据已足够，直接给结论"。只触发一次（护栏惯例：不唠叨）。
+READ_TOOLS = ("read_file", "grep", "list_dir")
+
+
+def _answer_nudge_factory():
+    fired = {"done": False}
+
+    def on_round(tool_counts):
+        if fired["done"]:
+            return None
+        reads = sum(tool_counts.get(t, 0) for t in READ_TOOLS)
+        if reads < 6:
+            return None
+        fired["done"] = True
+        return ("调研提示：你已累计读取 6 处信息，对这个问题的证据已经足够——"
+                "请停止继续探索，直接给出你的结论性回答（调研发现分点列出）。")
+
+    return on_round
+
+
 # ---------------- 启动恢复 ----------------
-restored = load_session()
-if restored:
-    print(f"↩️ 检测到上次会话（{len(restored)} 条消息）")
-    while True:      # 答非所问就重问，绝不瞎猜
-        choice = input("回车 = 继续上次会话 / 输入 new = 开新会话： ").strip().lower()
-        if choice == "" or choice == "new":
-            break
-        print("没听懂。请【直接回车】继续，或输入【new】开新会话")
-    if choice == "new":
-        messages = [{"role": "system", "content": SYSTEM_PROMPT}]   # 宪法永远来自代码
-        save_session(messages)
-        print("🆕 已开启新会话")
+def main():
+    """REPL 主循环（__main__ 守卫：可被 import 测试，不留 69 行副作用）"""
+    global show_thinking   # /think 分支会翻转它——不声明则函数内赋值判 local（UnboundLocal 坑）
+    restored = load_session()
+    if restored:
+        print(f"↩️ 检测到上次会话（{len(restored)} 条消息）")
+        while True:      # 答非所问就重问，绝不瞎猜
+            choice = input("回车 = 继续上次会话 / 输入 new = 开新会话： ").strip().lower()
+            if choice == "" or choice == "new":
+                break
+            print("没听懂。请【直接回车】继续，或输入【new】开新会话")
+        if choice == "new":
+            messages = [{"role": "system", "content": SYSTEM_PROMPT}]   # 宪法永远来自代码
+            save_session(messages)
+            print("🆕 已开启新会话")
+        else:
+            messages = restored
+            messages[0] = {"role": "system", "content": SYSTEM_PROMPT}
+            print(f"↩️ 已继续上次会话（{len(messages)} 条消息）")
     else:
-        messages = restored
-        messages[0] = {"role": "system", "content": SYSTEM_PROMPT}
-        print(f"↩️ 已继续上次会话（{len(messages)} 条消息）")
-else:
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
-print("Agent 已就绪（输入 exit 退出 / reset 清空记忆 / /think 切换思考流）")
+        messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    print("Agent 已就绪（输入 exit 退出 / reset 清空记忆 / /think 切换思考流）")
 
-while True:
-    user_input = input("\n你> ").strip()
-    if not user_input:
-        continue                                  # 空回车，重新等
-    if user_input.lower() in ("exit", "quit", "退出"):
-        print("再见！")
-        save_session(messages)                    # 退场前存档
-        break
-    if user_input.lower() == "reset":
-        messages = [messages[0]]                  # 记忆清零，只留 system
-        save_session(messages)                    # 清空也要落盘（防诈尸）
-        print("（已清空记忆）")
-        continue
-    if user_input.lower() == "/think":
-        show_thinking = not show_thinking
-        print(f"思考流显示：{'开' if show_thinking else '关'}")
-        continue
+    while True:
+        try:
+            user_input = input("\n你> ").strip()
+        except EOFError:
+            print("（stdin 结束，会话保存退出）")
+            save_session(messages)      # 无人管道模式：EOF 也是体面退场，不崩
+            break
+        if not user_input:
+            continue                                  # 空回车，重新等
+        if user_input.lower() in ("exit", "quit", "退出"):
+            print("再见！")
+            save_session(messages)                    # 退场前存档
+            break
+        if user_input.lower() == "reset":
+            messages = [messages[0]]                  # 记忆清零，只留 system
+            save_session(messages)                    # 清空也要落盘（防诈尸）
+            print("（已清空记忆）")
+            continue
+        if user_input.lower() == "/think":
+            show_thinking = not show_thinking
+            print(f"思考流显示：{'开' if show_thinking else '关'}")
+            continue
 
-    messages.append({"role": "user", "content": user_input})
-    evict_if_over(messages)
-    context_meter(messages)
+        messages.append({"role": "user", "content": user_input})
+        evict_if_over(messages)
+        context_meter(messages)
 
-    # —— 引擎启动：循环逻辑与全部防御都在 loop.py 的唯一实现里 ——
-    answer = run_loop(messages, TOOLS, max_rounds=MAX_ITERATIONS,
-                      show_thinking=show_thinking)
-    if answer.startswith("("):   # 引擎的说明性返回（打捞文本等）没走打字机，补印
-        print(answer)
+        # —— 引擎启动：循环逻辑与全部防御都在 loop.py 的唯一实现里 ——
+        answer = run_loop(messages, TOOLS, max_rounds=MAX_ITERATIONS,
+                          show_thinking=show_thinking,
+                          on_round=_answer_nudge_factory())
+        if answer.startswith("("):   # 引擎的说明性返回（打捞文本等）没走打字机，补印
+            print(answer)
 
-    save_session(messages)                        # 每轮完成即存档，Ctrl+C 也不丢
+        save_session(messages)                        # 每轮完成即存档，Ctrl+C 也不丢
+
+
+if __name__ == "__main__":
+    main()
