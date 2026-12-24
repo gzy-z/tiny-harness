@@ -99,6 +99,15 @@ TASKS = [
     ("andialbrecht/sqlparse", "5ca50a2ee9", "#826 BEGIN TRANSACTION 分割"),
     ("andialbrecht/sqlparse", "1a3bfbd50b", "#809 BEGIN...END 内分号误分割"),
     ("andialbrecht/sqlparse", "53ff44b53e", "输出格式化器反斜杠未转义"),
+    # 第九矿 python-poetry/tomlkit（Day33：格式保留/解析类 bug 新类型，
+    # 2026 全年活跃 29 条候选。仓库已从 sdispater 搬到 python-poetry 组织
+    # ——重定向不跟随时 API 回 Moved Permanently。六验全合格取五：
+    # 61941deb3c（__add__ 转义）备胎）
+    ("python-poetry/tomlkit", "dee4dccd45", "#695 Float 无位数取整整数"),
+    ("python-poetry/tomlkit", "f466807e25", "#610 整数下划线字符串保留"),
+    ("python-poetry/tomlkit", "096148f894", "#539 多行串裸回车转义拒绝"),
+    ("python-poetry/tomlkit", "87fc86a8d1", "#732 删内联表嵌套点键后无效 TOML"),
+    ("python-poetry/tomlkit", "c07c0c15c4", "#642 CRLF 混合换行行列表报错"),
 ]
 
 
