@@ -12,7 +12,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from llm import MODEL  # noqa: F401  (组合根惯例：模型声明在此)
+from llm import MODEL, chat  # noqa: F401  (组合根惯例：模型声明在此)
 from loop import run_loop
 from tools import TOOLS, TOOL_FUNCS, tool_to_schema
 
@@ -105,6 +105,9 @@ SYSTEM_PROMPT = (
     "1. 测试是唯一裁判——run_tests 全绿才算修好，禁止口头宣布完成。\n"
     "2. 最小修改——只改导致失败的源代码，不许顺手重构。\n"
     "3. 只修源文件，禁止修改测试文件让测试变绿（那是作弊，会被发现）。\n"
+    "3.5 批量调研——读代码的每一圈尽量同圈并发调用多个工具"
+    "（一次读 3~4 个文件/多路 grep），不许一圈只读一个文件慢慢来："
+    "12 圈预算里 11 圈在读是实测死法（上下文翻倍耗尽预算）。\n"
     "4. 收工总结的最后一行以「处方：」开头，用一句话总结修法——"
     "它会进病历库供未来同款病历复诊（没有这行，归档的处方会是废纸）。\n"
     "5. 手术纪律，两条：a) 多雷串行——多个独立红测试一颗一颗修，修一颗 "
@@ -555,6 +558,46 @@ def _repro_guardrail_factory():
     return on_round
 
 
+def _compress_between_rounds(messages, summarizer=None):
+    """轮间压缩（Day34 结构修，#732 四杀验尸：上下文逐轮翻倍 1x→2x→3x，
+    第 3 轮只剩 15k 生成额度——病根是账本结构不是模型能力）。
+    第 1 轮探索结束后把工具结果大块换成浓缩诊断结论，第 2/3 轮满血手术。
+    保留：system / 首轮报告 / 浓缩结论（含假设清单）。
+    summarizer 可注入（哨兵用假摘要；默认走诊断摘要版 LLM 调用）。
+    压缩失败返回原文（fail-open——压缩是增益不是依赖）。"""
+    if len(messages) <= 2:
+        return messages
+    if summarizer is None:
+        def summarizer(dropped):
+            text = "\n".join(str(m.get("content") or "")
+                             for m in dropped if m.get("content"))
+            try:
+                resp = chat(
+                    model=MODEL,
+                    messages=[
+                        {"role": "system", "content":
+                            "你是诊断压缩器。把调试探索历史浓缩成 300 字以内的"
+                            "诊断状态，必须保留：病灶定位、已读过的关键文件与"
+                            "结论、已排除方向、下一步计划。直接输出正文。"},
+                        {"role": "user", "content": text[:8000]},
+                    ],
+                    max_tokens=600,
+                )
+                return resp.choices[0].message.content or "(压缩失败)"
+            except Exception as e:  # noqa: BLE001 压缩失败保留原文不折腾
+                print(f"    （轮间压缩失败：{type(e).__name__}——fail-open 保原文）")
+                return None
+    system, first_user = messages[0], messages[1]
+    summary = summarizer(messages[2:])
+    if summary is None:
+        return messages
+    hypo = ("\n\n当前诊断状态：\n" + _hypotheses_view()) if _HYPOTHESES else ""
+    return [system, first_user,
+            {"role": "assistant",
+             "content": f"（第 1 轮探索已压缩——后续轮基于此结论直接手术，"
+                        f"禁止重读已读内容）\n{summary}{hypo}"}]
+
+
 def main():
     target = sys.argv[1] if len(sys.argv) > 1 else ""
     _arm_debug_tools()
@@ -604,6 +647,14 @@ def main():
                                                    _draft_guardrail_factory,
                                                    _knife_guardrail_factory))
         print(f"\n———— Agent 第 {i + 1} 轮总结：{answer[:200]} ————")
+        # 轮间压缩（Day34 结构修）：第 1 轮探索结束 → 中段工具结果换成浓缩
+        # 诊断结论，第 2/3 轮满血手术（四杀验尸：翻倍规律下第 3 轮只剩
+        # 15k 生成额度）。原地替换——messages 切片赋值保引用
+        if i == 0 and len(messages) > 6:
+            before = len(messages)
+            messages[:] = _compress_between_rounds(messages)
+            print(f"———— 轮间压缩：{before} → {len(messages)} 条消息 "
+                  f"（第 2/3 轮满血上下文）————")
 
     # 终审：外壳自己跑一次，不采信模型的自述
     final = run_pytest(target)

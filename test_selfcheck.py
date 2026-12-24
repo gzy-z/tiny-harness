@@ -302,3 +302,20 @@ def test_draft_guardrail_branches():
     assert g({'read_file': 99}) is None                     # 只触发一次
     g2 = _draft_guardrail_factory()
     assert g2({'read_file': 20, 'str_replace': 1}) is None  # 已动笔：不唠叨
+
+
+def test_compress_between_rounds_structure():
+    """轮间压缩（#732 四杀验尸的结构修）：system/首报告保留+中段换浓缩+
+    fail-open（压缩失败保原文——压缩是增益不是依赖）"""
+    from debug_agent import _compress_between_rounds
+    msgs = [
+        {"role": "system", "content": "SYS"},
+        {"role": "user", "content": "REPORT"},
+        {"role": "assistant", "content": "blob"},
+        {"role": "tool", "content": "x" * 5000},
+    ]
+    out = _compress_between_rounds(msgs, summarizer=lambda d: "浓缩结论")
+    assert out[0]["content"] == "SYS" and out[1]["content"] == "REPORT"
+    assert len(out) == 3 and "浓缩结论" in out[2]["content"]
+    out2 = _compress_between_rounds(msgs, summarizer=lambda d: None)
+    assert out2 == msgs                       # fail-open
