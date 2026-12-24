@@ -345,11 +345,16 @@ def arm(repo, sha, label):
     # tests/ 与指控文件、README 在根不受影响）——pathspec 实跑 100+ 文件里
     # 死重占八成。跳目录若误伤 import，验雷的引擎分诊会判环境红禁炮兜底。
     SKIP_EXT = {".png", ".jpg", ".ico", ".gif", ".pdf", ".svg"}
-    SKIP_DIRS = {"benchmarks", "doc", "dev", ".github", "examples", "docs", ".readthedocs"}
+    SKIP_DIRS = {"benchmarks", "doc", "dev", ".github", "docs", ".readthedocs"}
+    # examples 只剔根级（第九矿 tomlkit 实测误伤：tests/examples/ 是测试 fixture
+    # 目录——SKIP_DIRS 的任意级匹配剔掉它 → test_api 的 load(examples/..)
+    # FileNotFoundError 判环境红禁炮四脉。根级 examples 才是文档示例死重）
     py_files = [t["path"] for t in tree["tree"]
                 if t["type"] == "blob" and t.get("size", 0) < 200_000
                 and Path(t["path"]).suffix.lower() not in SKIP_EXT
-                and not (set(Path(t["path"]).parts[:-1]) & SKIP_DIRS)]
+                and not (set(Path(t["path"]).parts[:-1]) & SKIP_DIRS)
+                and not (len(Path(t["path"]).parts) > 1
+                         and Path(t["path"]).parts[0] == "examples")]
     for path in py_files:
         dst = d / path
         if dst.exists():
@@ -441,6 +446,10 @@ def hunt(d, test_paths, label):
     43k tokens 无改动，事后想验尸连现场都没有，和六天悬案同病）。"""
     target = test_paths[0]                    # 指控书第一个文件即猎杀目标
     env = _task_env(d)                        # src 布局注入 + 输出端编码疫苗（Day29）
+    # 自啄修复（第九矿 #732 补枪实锤）：上轮 hunt.log 残留 → debug_agent 的
+    # git 干净检查拦下自己（0 token 秒退假战果）。log 是覆盖写语义，跨轮残留
+    # 只会污染检查——开枪前清场
+    (Path(d) / "hunt.log").unlink(missing_ok=True)
     print(f"  ▶ 开枪 {label}（目标 {target}）")
     r = subprocess.run([PY, str(DEBUG_AGENT), target], cwd=d, text=True,
                        capture_output=True, encoding="utf-8", errors="replace",

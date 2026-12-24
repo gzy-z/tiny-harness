@@ -33,3 +33,17 @@
 
 ## 明日菜单（Day 34）
 ① 第九矿（卡库冲 50）② 博客四链接 ③ 简历占位符
+
+
+## 深夜加场：第九矿 tomlkit（Day33 深夜）
+
+- **五杀 4/5 首见矿内 FAIL**：n=29→**33/34** · 四杀 201,763 tokens
+- 装弹三事故三修（照记）：仓库搬迁（sdispater→python-poetry，API 跟重定向）/
+  **SKIP_DIRS examples 任意级匹配误伤 tests/examples/ fixture**（收窄为根级——
+  分诊闸兜底工作 ✓ 判定器无罪，瘦身清单误伤）/ **hunt.log 自啄**（上轮残留 →
+  补枪被 git 干净检查拦成 0 token 秒退假战果 → 开枪前 unlink）
+- **#732 FAIL 收案（复杂度墙——Agent 甜区边界首证）**：思考正确聚焦
+  _render_dotted、正确复现 case 语义，但上游是 container.py 24 行容器重构
+  ——12 圈×3 轮撑不下。**甜区实证：≤16 行一刀的精确修复**（四杀全部
+  单刀 ≤22 行；24 行容器重构 FAIL）——卖 agent 的能力边界文档又一条实证
+- 四杀刀口全同构（round 整数态/下划线 trivia/裸 CR 双路/CRLF 行列追踪）

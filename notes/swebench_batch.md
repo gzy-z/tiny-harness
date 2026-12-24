@@ -40,12 +40,17 @@
 | batch-af341af7fd | replace() 空迭代器泄 padding | 49,864 | PASS |  1 file changed, 1 insertion(+), 1 deletion(-) |
 | batch-71e070b35d | all_unique falsey key | 18,636 | PASS |  1 file changed, 1 insertion(+), 1 deletion(-) |
 | batch-e6ce1b0f65 | peekable 负 step 切片边界 | 46,160 | PASS |  1 file changed, 8 insertions(+), 1 deletion(-) |
-| batch-f66d12c245 | #332 点分名超两段 get_real_name | 45,205 | PASS | 刀口同构异曲：token_next_by 循环锚最后一个点 vs 上游 enumerate 扫（语义同达） |
-| batch-111b35cffc | CREATE TABLE AS 小写 as 漏函数分组 | 35,912 | PASS | 刀口与人类一字不差（.upper() == 'AS' 同一行——第九例） |
-| batch-5ca50a2ee9 | #826 BEGIN TRANSACTION 分割 | 48,017 | PASS | 刀口同构：BEGIN 后 transaction 词不进块（扩 elif 条件 vs 上游 _seen_begin 状态机） |
-| batch-1a3bfbd50b | #809 BEGIN...END 内分号误分割 | 43,657 | PASS | 刀口同构：分号块内不分割（Agent 注释改造+状态跟踪 vs 上游 _begin_depth 状态机） |
-| batch-53ff44b53e | 输出格式化器反斜杠未转义 | 0 | PASS |  1 file changed, 4 insertions(+), 2 deletions(-) |
+| batch-f66d12c245 | #332 点分名超两段 get_real_name | 45,205 | PASS |  1 file changed, 8 insertions(+), 1 deletion(-) |
+| batch-111b35cffc | CREATE TABLE AS 小写 as 漏函数分组 | 35,912 | PASS |  1 file changed, 1 insertion(+), 1 deletion(-) |
+| batch-5ca50a2ee9 | #826 BEGIN TRANSACTION 分割 | 48,017 | PASS |  1 file changed, 8 insertions(+), 3 deletions(-) |
+| batch-1a3bfbd50b | #809 BEGIN...END 内分号误分割 | 43,657 | PASS |  1 file changed, 7 insertions(+), 2 deletions(-) |
+| batch-53ff44b53e | 输出格式化器反斜杠未转义 | 42,538 | PASS | 刀口 1 file +4/-2；两轮合计（上轮杀+本轮零成本复验——xfailed 冤案平反） |
+| batch-dee4dccd45 | #695 Float 无位数取整整数 | 60,032 | PASS | 刀口同构：round 返回整数态（含 3.5→4 banker 语义族） |
+| batch-f466807e25 | #610 整数下划线字符串保留 | 48,494 | PASS | 刀口同构：parse 时保留 trivia 下划线（16 行含进制族） |
+| batch-096148f894 | #539 多行串裸回车转义拒绝 | 45,600 | PASS | 刀口同构：裸 CR 转义/拒绝双路（2 文件——items+api 联动） |
+| batch-c07c0c15c4 | #642 CRLF 混合换行行列表报错 | 47,637 | PASS | 刀口同构：行列号按行尾实际换行计算（22 行重构 source 位置追踪） |
+| batch-87fc86a8d1 | #732 删内联表嵌套点键后无效 TOML | 112,574 | FAIL(5红) | 复杂度墙：思考正确聚焦 _render_dotted 但上游 24 行容器重构超 12 圈×3 轮探索预算——**Agent 甜区实证：≤16 行一刀精确修复**（首个矿内 FAIL，诚实收案；含 hunt.log 自啄修复二连杀） |
 
-**真实修复率：29/29**（含手工两杀）
+**真实修复率：33/34**（含手工两杀）
 
-> 生成时间 2026-12-24 19:03 · 判定解读由人写（数据不说话，人说话）
+> 生成时间 2026-12-24 23:17 · 判定解读由人写（数据不说话，人说话）
