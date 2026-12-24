@@ -29,33 +29,28 @@
 | batch-8014ec6682 | github 表格对齐错误 | 47,302 | PASS | 刀口异曲同工：加 pipe 对齐线 vs 上游删格式换别名——同达 github=pipe 语义 |
 | batch-3aa568c669 | #408 asciidoc 输出尾空白 | 46,830 | PASS | 刀口同构窄版：主出口 rstrip 一刀 vs 上游 4 出口全堵——终审三指控全绿证一刀足够 |
 | batch-7ff6529d39 | terminal star run d/*** 需后代目录 | 48,436 | PASS | 刀口同构：同一函数 _collapse_star_runs 同一调用点（Agent 独立撞名） |
-| batch-a7478f499c | trailing 双星反斜杠模式判无效 | 50,615 | PASS | 刀口同构：同一行同一条件 **\ and i<end（fail-test 方向引导实弹首战） |
+| batch-a7478f499c | trailing 双星反斜杠模式判无效 | 244,026 | PASS | 刀口同构：同一行同一条件 **\ and i<end（fail-test 方向引导实弹首战） |
 | batch-318888db38 | #479 远未来日期 OverflowError | 17,501 | PASS |  1 file changed, 1 insertion(+), 2 deletions(-) |
 | batch-392aef707c | #295 naturaldelta 截断不四舍五入 | 50,843 | PASS |  1 file changed, 3 insertions(+) |
 | batch-984526c024 | #392 intcomma 大整数溢出 | 28,499 | PASS |  1 file changed, 4 insertions(+), 3 deletions(-) |
 | batch-08cf2c3026 | #354 fractional 退化为 0/1 输出 | 33,942 | PASS |  1 file changed, 2 insertions(+), 2 deletions(-) |
 | batch-823ad6096e | #329 naturalsize 单位边界舍入进位 | 44,640 | PASS |  1 file changed, 4 insertions(+) |
-| batch-c629214760 | numeric_range 超 maxsize 相等与哈希 | 54,968 | PASS |  1 file changed, 3 insertions(+), 3 deletions(-) |
+| batch-c629214760 | numeric_range 超 maxsize 相等与哈希 | 126,059 | PASS |  1 file changed, 3 insertions(+), 3 deletions(-) |
 | batch-fbd55137fe | chunked_even chunk size 校验 | 39,558 | PASS |  1 file changed, 5 insertions(+) |
 | batch-af341af7fd | replace() 空迭代器泄 padding | 49,864 | PASS |  1 file changed, 1 insertion(+), 1 deletion(-) |
 | batch-71e070b35d | all_unique falsey key | 18,636 | PASS |  1 file changed, 1 insertion(+), 1 deletion(-) |
 | batch-e6ce1b0f65 | peekable 负 step 切片边界 | 46,160 | PASS |  1 file changed, 8 insertions(+), 1 deletion(-) |
-| batch-f66d12c245 | #332 点分名超两段 get_real_name | 45,205 | PASS |  1 file changed, 8 insertions(+), 1 deletion(-) |
+| batch-f66d12c245 | #332 点分名超两段 get_real_name | 72,458 | PASS |  1 file changed, 8 insertions(+), 1 deletion(-) |
 | batch-111b35cffc | CREATE TABLE AS 小写 as 漏函数分组 | 35,912 | PASS |  1 file changed, 1 insertion(+), 1 deletion(-) |
-| batch-5ca50a2ee9 | #826 BEGIN TRANSACTION 分割 | 48,017 | PASS |  1 file changed, 8 insertions(+), 3 deletions(-) |
-| batch-1a3bfbd50b | #809 BEGIN...END 内分号误分割 | 43,657 | PASS |  1 file changed, 7 insertions(+), 2 deletions(-) |
+| batch-5ca50a2ee9 | #826 BEGIN TRANSACTION 分割 | 142,424 | PASS |  1 file changed, 8 insertions(+), 3 deletions(-) |
+| batch-1a3bfbd50b | #809 BEGIN...END 内分号误分割 | 207,189 | PASS |  1 file changed, 7 insertions(+), 2 deletions(-) |
 | batch-53ff44b53e | 输出格式化器反斜杠未转义 | 42,538 | PASS | 刀口 1 file +4/-2；两轮合计（上轮杀+本轮零成本复验——xfailed 冤案平反） |
-| batch-dee4dccd45 | #695 Float 无位数取整整数 | 60,032 | PASS |  1 file changed, 7 insertions(+), 1 deletion(-) |
-| batch-f466807e25 | #610 整数下划线字符串保留 | 48,494 | PASS |  1 file changed, 16 insertions(+) |
-| batch-096148f894 | #539 多行串裸回车转义拒绝 | 45,600 | PASS |  2 files changed, 21 insertions(+), 1 deletion(-) |
-| batch-c07c0c15c4 | #642 CRLF 混合换行行列表报错 | 47,637 | PASS |  1 file changed, 22 insertions(+), 8 deletions(-) |
-| batch-87fc86a8d1 | #732 删内联表嵌套点键后无效 TOML | 160,252 | FAIL(5红) | 定案：三杀（160k）三层死因解剖——复杂度墙/规划瘫痪/读的节奏（分段术第三杀起效一半：开始列计划但圈耗尽）。甜区边界：≤16 行一刀；档案 archives/complexity_wall_732.md |
+| batch-dee4dccd45 | #695 Float 无位数取整整数 | 173,374 | PASS |  1 file changed, 7 insertions(+), 1 deletion(-) |
+| batch-f466807e25 | #610 整数下划线字符串保留 | 158,090 | PASS |  1 file changed, 16 insertions(+) |
+| batch-096148f894 | #539 多行串裸回车转义拒绝 | 293,196 | PASS |  2 files changed, 21 insertions(+), 1 deletion(-) |
+| batch-c07c0c15c4 | #642 CRLF 混合换行行列表报错 | 151,581 | PASS |  1 file changed, 22 insertions(+), 8 deletions(-) |
+| batch-87fc86a8d1 | #732 删内联表嵌套点键后无效 TOML | 382,038 | FAIL(5红) | 无改动 |
 
 **真实修复率：33/34**（含手工两杀）
 
-> 生成时间 2026-12-25 01:25 · 判定解读由人写（数据不说话，人说话）
-> **账目校准（Day34）**：hunt 旧口径只记首轮'消耗 N'——多外壳轮时上下文
-> 逐轮翻倍（1x→2x→3x），低报最高 6 倍（#732 三杀 291,787 记成 47,178）。
-> 已修正为全轮累计并校准 state 10 条账目（a7478f499c 50,615→244,026 等）。
-> 表中旧数字为当时的口径快照，state.json 为校准后正源。
-> 教训：经济账必须诚实——低报 6 倍的账目会误导预算决策。
+> 生成时间 2026-12-25 01:36 · 判定解读由人写（数据不说话，人说话）
