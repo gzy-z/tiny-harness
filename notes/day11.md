@@ -28,10 +28,5 @@
 1. 病毒注在防线外：sabotaged_call 在 call_llm **门口** raise，而重试的 try/except 在它**体内**——B 组穿着盔甲挨扎，盔甲根本没参与。修法：注入挪进 call_llm 的 try 块第一行
 2. 改 main 时把 `reports.append({...})` 那行弄丢了 → 三连崩的任务 reports 为空 → ZeroDivisionError。"补 break 丢行"的姊妹篇：**改代码 ≠ 没丢行，回归验证是刚需**
 
-## 【你写】
-1. 用自己的话讲"为什么病毒必须注射进防线内部（try 块里），在门口（call_llm 外面）抛异常测不出防御"：
-如果在门口的话，重试接不住，更不不搭理门外的东西
-2. 面试官问"你怎么知道 agent 改完是变好不是变坏"，用今天学的三个词回答他：
-评测三件套：任务集 裁判 跑批统计
 ## 明日菜单
 RAG 起步：①排雷——探测中转站有无 embedding API（有→向量检索；无→BM25 关键词，Plan B 备好）→ ②把 notes/ 十天日报建成知识库（切块/索引/top-k 检索）→ ③接入 agent（search_memory 工具或会话恢复时注入相关记忆）

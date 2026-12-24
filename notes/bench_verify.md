@@ -5,33 +5,10 @@
 复验在 bench/.work 的快照副本上跑，原数据零接触；复验杀不进病历库（防重复挂号）。
 复验成绩持久化在 bench/.work/results.json（方差史），报表从持久层重建。
 
-## 本轮（verify · 2026-12-22 02:32）
+## 本轮（verify · 2026-12-22 03:09）
 
 | 任务 | 集成度 | 说明 |
 |---|---|---|
-| humanize-295 | OK | 2 指控全命中 |
-| humanize-329 | OK | 6 指控全命中 |
-| humanize-354 | OK | 5 指控全命中 |
-| humanize-392 | OK | 2 指控全命中 |
-| humanize-479 | OK | 3 指控全命中 |
-| moreit-allunique | OK | 1 指控全命中 |
-| moreit-c629 | OK | 2 指控全命中 |
-| moreit-chunked | OK | 2 指控全命中 |
-| moreit-peekable | OK | 1 指控全命中 |
-| moreit-replace | OK | 2 指控全命中 |
-| parse-223 | OK | 1 指控全命中 |
-| parse-227 | OK | 1 指控全命中 |
-| parse-257 | OK | 4 指控全命中 |
-| parse-267 | OK | 1 指控全命中 |
-| parse-275 | OK | 30 指控全命中 |
-| parse-ampm | OK | 1 指控全命中 |
 | pathspec-doublestar | OK | 1 指控全命中 |
-| pathspec-starrun | OK | 1 指控全命中 |
-| slugify-149 | OK | 1 指控全命中 |
-| slugify-194 | OK | 1 指控全命中 |
-| slugify-196 | OK | 1 指控全命中 |
-| tabulate-241 | OK | 1 指控全命中 |
-| tabulate-408 | OK | 3 指控全命中 |
-| tabulate-align | OK | 4 指控全命中 |
 
-> 生成时间 2026-12-22 02:32 · 判定解读由人写（数据不说话，人说话）
+> 生成时间 2026-12-22 03:09 · 判定解读由人写（数据不说话，人说话）
