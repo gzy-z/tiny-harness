@@ -45,12 +45,12 @@
 | batch-5ca50a2ee9 | #826 BEGIN TRANSACTION 分割 | 48,017 | PASS |  1 file changed, 8 insertions(+), 3 deletions(-) |
 | batch-1a3bfbd50b | #809 BEGIN...END 内分号误分割 | 43,657 | PASS |  1 file changed, 7 insertions(+), 2 deletions(-) |
 | batch-53ff44b53e | 输出格式化器反斜杠未转义 | 42,538 | PASS | 刀口 1 file +4/-2；两轮合计（上轮杀+本轮零成本复验——xfailed 冤案平反） |
-| batch-dee4dccd45 | #695 Float 无位数取整整数 | 60,032 | PASS | 刀口同构：round 返回整数态（含 3.5→4 banker 语义族） |
-| batch-f466807e25 | #610 整数下划线字符串保留 | 48,494 | PASS | 刀口同构：parse 时保留 trivia 下划线（16 行含进制族） |
-| batch-096148f894 | #539 多行串裸回车转义拒绝 | 45,600 | PASS | 刀口同构：裸 CR 转义/拒绝双路（2 文件——items+api 联动） |
-| batch-c07c0c15c4 | #642 CRLF 混合换行行列表报错 | 47,637 | PASS | 刀口同构：行列号按行尾实际换行计算（22 行重构 source 位置追踪） |
-| batch-87fc86a8d1 | #732 删内联表嵌套点键后无效 TOML | 112,574 | FAIL(5红) | 复杂度墙：思考正确聚焦 _render_dotted 但上游 24 行容器重构超 12 圈×3 轮探索预算——**Agent 甜区实证：≤16 行一刀精确修复**（首个矿内 FAIL，诚实收案；含 hunt.log 自啄修复二连杀） |
+| batch-dee4dccd45 | #695 Float 无位数取整整数 | 60,032 | PASS |  1 file changed, 7 insertions(+), 1 deletion(-) |
+| batch-f466807e25 | #610 整数下划线字符串保留 | 48,494 | PASS |  1 file changed, 16 insertions(+) |
+| batch-096148f894 | #539 多行串裸回车转义拒绝 | 45,600 | PASS |  2 files changed, 21 insertions(+), 1 deletion(-) |
+| batch-c07c0c15c4 | #642 CRLF 混合换行行列表报错 | 47,637 | PASS |  1 file changed, 22 insertions(+), 8 deletions(-) |
+| batch-87fc86a8d1 | #732 删内联表嵌套点键后无效 TOML | 160,252 | FAIL(5红) | 定案：三杀（160k）三层死因解剖——复杂度墙/规划瘫痪/读的节奏（分段术第三杀起效一半：开始列计划但圈耗尽）。甜区边界：≤16 行一刀；档案 archives/complexity_wall_732.md |
 
 **真实修复率：33/34**（含手工两杀）
 
-> 生成时间 2026-12-24 23:17 · 判定解读由人写（数据不说话，人说话）
+> 生成时间 2026-12-25 01:25 · 判定解读由人写（数据不说话，人说话）

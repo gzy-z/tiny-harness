@@ -290,3 +290,15 @@ def test_run_command_unattended_mode(monkeypatch):
     monkeypatch.setenv('TINYHARNESS_UNATTENDED', '1')
     r = tools.run_command('del important.txt')
     assert '无人值守模式' in r and '拒绝' in r and '只读工具' in r
+
+
+def test_draft_guardrail_branches():
+    """动笔护栏（#732 复杂度墙：36 圈零动笔的规划瘫痪——给方法不给命令）"""
+    from debug_agent import _draft_guardrail_factory
+    g = _draft_guardrail_factory()
+    assert g({'read_file': 8, 'grep': 3}) is None           # 读不够：静默
+    n = g({'read_file': 9, 'grep': 4})                      # 读 13 零写：触发
+    assert n and '分段计划' in n and '骨架' in n
+    assert g({'read_file': 99}) is None                     # 只触发一次
+    g2 = _draft_guardrail_factory()
+    assert g2({'read_file': 20, 'str_replace': 1}) is None  # 已动笔：不唠叨

@@ -107,10 +107,11 @@ SYSTEM_PROMPT = (
     "3. 只修源文件，禁止修改测试文件让测试变绿（那是作弊，会被发现）。\n"
     "4. 收工总结的最后一行以「处方：」开头，用一句话总结修法——"
     "它会进病历库供未来同款病历复诊（没有这行，归档的处方会是废纸）。\n"
-    "5. 多雷串行手术——失败报告里有多个独立红测试时，一颗一颗修："
-    "修第一颗 → run_tests 验证 → 再修下一颗。禁止一次下刀多处"
-    "（并发改动会互相干扰：双雷实验实测同时修两处正则，改坏了"
-    ".format 占位符，2 红变成 13 红）。\n"
+    "5. 手术纪律，两条：a) 多雷串行——多个独立红测试一颗一颗修，修一颗 "
+    "run_tests 验一颗（并发下刀实测 2 红变 13 红）；b) 大刀分段——预估改动"
+    "超过 8 行时，先列不超过 3 步的分段计划（每步改哪/怎么改/怎么验），"
+    "然后立刻写第一步，写完 run_tests 再写第二步。禁止'全部想清楚才动笔'："
+    "中等复杂度的重构里只读不写是实测死法（36 圈耗尽的复杂度墙）。\n"
     + (_RULE6 if not os.environ.get("TINYHARNESS_NO_SCRATCHPAD") else "")
 )
 
@@ -153,10 +154,12 @@ def symptom_mode(symptom):
     # 症状模式专用护栏组合（#6 改进版）：repro 护栏逼阶段一（写复现测试），
     # 刀口护栏管阶段二（修源码的预算）——通用护栏被 267 实战证明会被无视，换更强的
     # 圈数 16→28：症状模式工作量 ≈ 红测试 2 倍（设计+写+跑+读+修+迭代）
-    # 假设护栏（Day30 #6）：症状模式同样治"忘了记假设"
+    # 假设护栏（Day30 #6）：症状模式同样治"忘了记假设"；
+    # 动笔护栏（Day33 #732）：症状模式同样治规划瘫痪
     run_loop(messages, DEBUG_TOOLS, max_rounds=28,
              on_round=_round_policies(_repro_guardrail_factory,
                                       _hypothesis_guardrail_factory,
+                                      _draft_guardrail_factory,
                                       _knife_guardrail_factory))
 
     # 终审：复现测试存在且绿 + 全量哨兵绿（外壳不采信模型自述）
@@ -412,6 +415,30 @@ def _guardrail_factory():
     return on_round
 
 
+def _draft_guardrail_factory():
+    """动笔护栏（#732 复杂度墙验尸：两轮 112k tokens 36 圈零动笔——方向全对、
+    预算够、就是不敢写）。护栏 A（下刀时机）给的是命令"下刀"，本护栏给的是
+    **方法**：大刀分段术——列 ≤3 步计划 → 立刻写第一步（骨架也行）→ 验证 →
+    下一步。治规划瘫痪。触发线 12 次读（比护栏 A 的 10 深——两护栏差异化），
+    只触发一次。"""
+    fired = {"done": False}
+
+    def on_round(tool_counts):
+        if fired["done"]:
+            return None
+        reads = sum(tool_counts.get(t, 0) for t in READ_TOOLS)
+        writes = sum(tool_counts.get(t, 0) for t in WRITE_TOOLS)
+        if reads < 12 or writes > 0:
+            return None
+        fired["done"] = True
+        return ("【动笔护栏】你已读了 12 处、还没写下一行代码——这是'大刀前的规划瘫痪'。"
+                "现在做两件事：1) 列不超过 3 步的分段计划（每步改哪/怎么改/怎么验）；"
+                "2) 立刻写出第一步——哪怕只是函数骨架或不完整版本，写完就 run_tests，"
+                "再写第二步。空白文件比完美计划值钱（36 圈只读不写是实测死法）。")
+
+    return on_round
+
+
 def _hypothesis_guardrail_factory():
     """假设护栏（缺点 #6 三件套之二）：工具治"有地方记"，prompt 治"知道要记"，
     本护栏治"忘了记"——读 ≥6 处而诊断状态为空 = 无方向漫游的前兆
@@ -574,6 +601,7 @@ def main():
         answer = run_loop(messages, DEBUG_TOOLS, max_rounds=12,
                           on_round=_round_policies(_guardrail_factory,
                                                    _hypothesis_guardrail_factory,
+                                                   _draft_guardrail_factory,
                                                    _knife_guardrail_factory))
         print(f"\n———— Agent 第 {i + 1} 轮总结：{answer[:200]} ————")
 
