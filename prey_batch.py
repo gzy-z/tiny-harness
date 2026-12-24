@@ -457,8 +457,10 @@ def hunt(d, test_paths, label):
     out = (r.stdout or "") + (r.stderr or "")
     (Path(d) / "hunt.log").write_text(
         f"$ python debug_agent.py {target}\n{out}", encoding="utf-8", errors="replace")
-    m = TOKEN_RE.search(out)
-    tokens = int(m.group(1)) if m else None
+    # token 账全轮累计（Day34 口径 bug 实锤：search 只抓首轮'消耗 N'行——
+    # 多外壳轮时上下文逐轮翻倍（1x→2x→3x），只记首轮把三杀 291,787 记成
+    # 47,178。经济账必须诚实——低报 6 倍的账目会误导预算决策）
+    tokens = sum(int(m[0]) for m in TOKEN_RE.findall(out)) or None
 
     # 外壳终审：亲跑全量测试（不信自述）——is_green 教训：no tests ran ≠ 绿
     # -o addopts= 同装弹（事故三：引擎启动失败会让终审判卷变瞎）
