@@ -571,22 +571,30 @@ def _compress_between_rounds(messages, summarizer=None):
         def summarizer(dropped):
             text = "\n".join(str(m.get("content") or "")
                              for m in dropped if m.get("content"))
-            try:
-                resp = chat(
-                    model=MODEL,
-                    messages=[
-                        {"role": "system", "content":
-                            "你是诊断压缩器。把调试探索历史浓缩成 300 字以内的"
-                            "诊断状态，必须保留：病灶定位、已读过的关键文件与"
-                            "结论、已排除方向、下一步计划。直接输出正文。"},
-                        {"role": "user", "content": text[:8000]},
-                    ],
-                    max_tokens=600,
-                )
-                return resp.choices[0].message.content or "(压缩失败)"
-            except Exception as e:  # noqa: BLE001 压缩失败保留原文不折腾
-                print(f"    （轮间压缩失败：{type(e).__name__}——fail-open 保原文）")
-                return None
+            # 限流窗口避让（第五杀三连跑实锤：第 1 轮 12 圈密集请求后的第 13
+            # 发被中转站 QPS 限流——回 HTML 错误页 → JSONDecodeError；2/4s
+            # 重试还在限流窗内 → 三通道连败熔断，第 2 轮开场即崩。手动单发
+            # 同 payload 成功=大请求无罪，节奏有罪——失败后等 20s 让窗口滑过）
+            import time as _t
+            for attempt in range(2):
+                if attempt:
+                    _t.sleep(310)     # 对齐熔断冷却（第六杀：20s 不够——熔断 300s 内全 fail-closed）
+                try:
+                    resp = chat(
+                        model=MODEL,
+                        messages=[
+                            {"role": "system", "content":
+                                "你是诊断压缩器。把调试探索历史浓缩成 300 字以内的"
+                                "诊断状态，必须保留：病灶定位、已读过的关键文件与"
+                                "结论、已排除方向、下一步计划。直接输出正文。"},
+                            {"role": "user", "content": text[:8000]},
+                        ],
+                        max_tokens=600,
+                    )
+                    return resp.choices[0].message.content or "(压缩失败)"
+                except Exception as e:  # noqa: BLE001 第二次失败才放弃（fail-open）
+                    print(f"    （轮间压缩第 {attempt + 1} 次尝试失败：{type(e).__name__}）")
+            return None
     system, first_user = messages[0], messages[1]
     summary = summarizer(messages[2:])
     if summary is None:
@@ -641,11 +649,23 @@ def main():
                          f"pytest 输出如下，请定位修复，并调用 run_tests 验证：\n\n{report[-2500:]}{hint}"
                          + (f"\n（当前诊断状态——已排除方向不许重复探索：\n{_hypotheses_view()}）"
                             if _HYPOTHESES else "")})
-        answer = run_loop(messages, DEBUG_TOOLS, max_rounds=12,
-                          on_round=_round_policies(_guardrail_factory,
-                                                   _hypothesis_guardrail_factory,
-                                                   _draft_guardrail_factory,
-                                                   _knife_guardrail_factory))
+        policies = _round_policies(_guardrail_factory,
+                                   _hypothesis_guardrail_factory,
+                                   _draft_guardrail_factory,
+                                   _knife_guardrail_factory)
+        # 熔断恢复（第六杀验尸：12 圈密集烧完 QPS → 末圈三连败熔断 → 崩进程，
+        # 压缩和后续轮全接锅——冷却该等不该崩，LLM 时间是唯一稀缺资源）
+        import time as _time
+        for attempt in range(2):
+            try:
+                answer = run_loop(messages, DEBUG_TOOLS, max_rounds=12,
+                                  on_round=policies)
+                break
+            except RuntimeError as e:
+                if "全通道熔断" not in str(e) or attempt:
+                    raise
+                print(f"———— 熔断冷却等待 310s（第 {i + 1} 轮满血重跑）————")
+                _time.sleep(310)
         print(f"\n———— Agent 第 {i + 1} 轮总结：{answer[:200]} ————")
         # 轮间压缩（Day34 结构修）：第 1 轮探索结束 → 中段工具结果换成浓缩
         # 诊断结论，第 2/3 轮满血手术（四杀验尸：翻倍规律下第 3 轮只剩

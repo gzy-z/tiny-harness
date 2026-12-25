@@ -49,8 +49,8 @@
 | batch-f466807e25 | #610 整数下划线字符串保留 | 158,090 | PASS |  1 file changed, 16 insertions(+) |
 | batch-096148f894 | #539 多行串裸回车转义拒绝 | 293,196 | PASS |  2 files changed, 21 insertions(+), 1 deletion(-) |
 | batch-c07c0c15c4 | #642 CRLF 混合换行行列表报错 | 151,581 | PASS |  1 file changed, 22 insertions(+), 8 deletions(-) |
-| batch-87fc86a8d1 | #732 删内联表嵌套点键后无效 TOML | 382,038 | FAIL(5红) | 无改动 |
+| batch-87fc86a8d1 | #732 删内联表嵌套点键后无效 TOML | 0 | FAIL(5红) |  1 file changed, 1 insertion(+), 3 deletions(-) |
 
 **真实修复率：33/34**（含手工两杀）
 
-> 生成时间 2026-12-25 01:36 · 判定解读由人写（数据不说话，人说话）
+> 生成时间 2026-12-25 21:30 · 判定解读由人写（数据不说话，人说话）
