@@ -341,45 +341,111 @@ def _touched_tests(commit, parent_texts=None):
     return names
 
 
+SKIP_EXT = {".png", ".jpg", ".ico", ".gif", ".pdf", ".svg"}
+SKIP_DIRS = {"benchmarks", "doc", "dev", ".github", "docs", ".readthedocs"}
+
+
+def _keep_path(path, size):
+    """树文件保留口径（一处正源，raw 逐文件与 tarball 两路共用）。
+    examples 只剔根级（第九矿 tomlkit 实测误伤：tests/examples/ 是测试
+    fixture 目录；根级 examples 才是文档示例死重）。"""
+    p = Path(path)
+    if p.suffix.lower() in SKIP_EXT:
+        return False
+    if set(p.parts[:-1]) & SKIP_DIRS:
+        return False
+    if len(p.parts) > 1 and p.parts[0] == "examples":
+        return False
+    return size < 200_000
+
+
+def _tarball(repo, ref):
+    """codeload tarball 通道（Day35）：raw 域间歇死透（连 000）时逐文件
+    raw 全卡死 14 脉装弹——codeload 一次拿全树且不走 API 配额、不走 raw 域。
+    本地缓存命中直接用（网络夜晚三通道全间歇的对策：预热包→arm 秒级）。
+    3 次重试×5s。ref 必须 40 位全 sha（codeload 只认完整 ref，短 sha 404）。
+    失败返回 None 退 raw 老路。"""
+    import tarfile, time, urllib.request
+    url = f"https://codeload.github.com/{repo}/tar.gz/{ref}"
+    tmp = WORK / f".tar_{ref[:10]}.tgz"
+    if tmp.exists():
+        try:
+            tarfile.open(tmp)                 # 坏包炸掉走重拉
+            return tmp
+        except Exception:
+            tmp.unlink(missing_ok=True)
+    for attempt in range(3):
+        if attempt:
+            time.sleep(5)
+        try:
+            with urllib.request.urlopen(url, timeout=180) as r:
+                tmp.write_bytes(r.read())
+            tarfile.open(tmp)                 # 打开验证（坏包早爆）
+            return tmp
+        except Exception:
+            continue
+    tmp.unlink(missing_ok=True)
+    return None
+
+
+def _extract_tree(tar_path, d, only_paths=None):
+    """tarball 解包到 d（剥顶目录 repo-sha/）。only_paths 给定时只解这些
+    （修复版测试覆盖用）；否则按 _keep_path 全树瘦身解包。"""
+    import tarfile
+    n = 0
+    with tarfile.open(tar_path) as tf:
+        # key 统一 as_posix（Windows 的 str(Path) 是反斜杠——与 c_json 的
+        # filename 正斜杠键不匹配 → only_paths 全 miss → 误退 raw 老路）
+        members = {Path(*Path(m.name).parts[1:]).as_posix(): m
+                   for m in tf.getmembers() if m.isfile() and len(Path(m.name).parts) > 1}
+        for rel, m in members.items():
+            if only_paths is not None and rel not in only_paths:
+                continue
+            if only_paths is None and not _keep_path(rel, m.size):
+                continue
+            dst = d / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(tf.extractfile(m).read())
+            n += 1
+    return n
+
+
 def arm(repo, sha, label):
     """装弹：父提交全树 + 修复提交的测试文件覆盖 + 布雷验雷（记录指控集）。
     完成标记 .prey_armed——目录存在不等于装完。
-    文件级断点（Day28）：raw 按 sha 抓取内容恒定，已抓文件下轮直接复用——
-    间歇网络下多轮 --arm 每轮补缺（用户实跑暴露：网络一阵一阵通，
-    任务级断点每轮重抓同一批卡壳文件）。"""
+    通道（Day35 tarball 改造）：codeload 主路（一次全树+不走 API/raw）；
+    raw 逐文件退路（内容按 sha 恒定 → 文件级断点，间歇网络多轮补）；
+    commit 详情优先读本地 c_*.json 勘察存档（零 API），缺才走 API。"""
     d = WORK / sha[:10]
     if (d / ".prey_armed").exists():
         print(f"  ✓ {label} 已装弹（跳过抓取）")
         return d, json.loads((d / ".prey_armed").read_text(encoding="utf-8"))["tests"]
     # 半成品不再推倒（内容按 sha 恒定，复用安全）；验雷/溯源失败才 rmtree
-    commit = api(repo, f"/commits/{sha}")
+    c_local = WORK / f"c_{sha[:10]}.json"
+    if c_local.exists():
+        commit = json.loads(c_local.read_text(encoding="utf-8"))
+    else:
+        commit = api(repo, f"/commits/{sha}")
     parent = commit["parents"][0]["sha"]
     print(f"  ▶ {label}：父提交 {parent[:10]}")
 
-    tree = api(repo, f"/git/trees/{parent}?recursive=1")
-    # 全树抓取（含 README/pyproject 等非 .py）——首版只抓 .py 的代价：4 发空包弹
-    # （test_readme_examples 读 README 验证行为，文件缺失=环境性红，非病因）。
-    # 目录级瘦身（Day28）：benchmarks/doc/.github 等与猎杀无关（pytest 只收
-    # tests/ 与指控文件、README 在根不受影响）——pathspec 实跑 100+ 文件里
-    # 死重占八成。跳目录若误伤 import，验雷的引擎分诊会判环境红禁炮兜底。
-    SKIP_EXT = {".png", ".jpg", ".ico", ".gif", ".pdf", ".svg"}
-    SKIP_DIRS = {"benchmarks", "doc", "dev", ".github", "docs", ".readthedocs"}
-    # examples 只剔根级（第九矿 tomlkit 实测误伤：tests/examples/ 是测试 fixture
-    # 目录——SKIP_DIRS 的任意级匹配剔掉它 → test_api 的 load(examples/..)
-    # FileNotFoundError 判环境红禁炮四脉。根级 examples 才是文档示例死重）
-    py_files = [t["path"] for t in tree["tree"]
-                if t["type"] == "blob" and t.get("size", 0) < 200_000
-                and Path(t["path"]).suffix.lower() not in SKIP_EXT
-                and not (set(Path(t["path"]).parts[:-1]) & SKIP_DIRS)
-                and not (len(Path(t["path"]).parts) > 1
-                         and Path(t["path"]).parts[0] == "examples")]
-    for path in py_files:
-        dst = d / path
-        if dst.exists():
-            continue                      # 文件级断点：上轮已抓（raw 内容按 sha 恒定）
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        dst.write_bytes(raw(repo, parent, path))
-        print(f"    源 {path}")
+    tb = _tarball(repo, parent)
+    if tb:
+        n = _extract_tree(tb, d)
+        tb.unlink(missing_ok=True)
+        print(f"    树 tarball 一次解包（{n} 文件）")
+    else:
+        tree = api(repo, f"/git/trees/{parent}?recursive=1")
+        # 全树抓取（含 README/pyproject 等非 .py）——首版只抓 .py 的代价：4 发空包弹
+        # （test_readme_examples 读 README 验证行为，文件缺失=环境性红，非病因）
+        py_files = [t["path"] for t in tree["tree"] if _keep_path(t["path"], t.get("size", 0))]
+        for path in py_files:
+            dst = d / path
+            if dst.exists():
+                continue                  # 文件级断点：上轮已抓（raw 内容按 sha 恒定）
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(raw(repo, parent, path))
+            print(f"    源 {path}")
     _strip_addopts(d)
 
     test_paths = [f["filename"] for f in commit["files"] if _is_test(f["filename"])]
@@ -391,15 +457,31 @@ def arm(repo, sha, label):
     # 覆盖前把父版存档（.prey_parent_tests/）——溯源 v2 的行号定位基准：
     # 首跑 dst 是父树刚下的父版；断点重跑存档已在（幂等）。修复提交新建
     # 的测试文件无父版 → 不存档，溯源退 v1。
-    for path in test_paths:
-        dst = d / path
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        arc = d / ".prey_parent_tests" / path
-        if not arc.exists() and dst.exists():
-            arc.parent.mkdir(parents=True, exist_ok=True)
-            arc.write_bytes(dst.read_bytes())
-        dst.write_bytes(raw(repo, sha, path))
-        print(f"    测 {path}（取自修复提交）")
+    # 修复版测试覆盖（Day35 tarball 通道：修复树一次拉包循环内复用；
+    # 退路 raw 逐文件。首次实跑教训：循环内逐文件拉包 = 同树重复下载
+    # ×N 还触发 codeload 频率限制——一次拉、多文件解）
+    # ⚠️ ref 必须用 40 位全 sha（commit["sha"]）：TASKS 传 10 位短 sha，
+    # codeload 只认完整 ref（短 sha 直接 404 退 raw——父树成功修复树
+    # 失败的不对称实锤，通道方言又一例；raw 域反而认短 sha）
+    tb_fix = _tarball(repo, commit["sha"])
+    try:
+        for path in test_paths:
+            dst = d / path
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            arc = d / ".prey_parent_tests" / path
+            if not arc.exists() and dst.exists():
+                arc.parent.mkdir(parents=True, exist_ok=True)
+                arc.write_bytes(dst.read_bytes())
+            got = False
+            if tb_fix:
+                n = _extract_tree(tb_fix, d, only_paths={path})
+                got = n > 0
+            if not got:
+                dst.write_bytes(raw(repo, sha, path))
+            print(f"    测 {path}（取自修复提交）")
+    finally:
+        if tb_fix:
+            tb_fix.unlink(missing_ok=True)
 
     (d / ".gitignore").write_text("__pycache__/\n", encoding="utf-8")
     _patch_generated_versions(d)       # 第三层病因先补（Day29）——补的文件进初始 commit
