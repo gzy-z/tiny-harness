@@ -48,9 +48,33 @@
 | batch-dee4dccd45 | #695 Float 无位数取整整数 | 173,374 | PASS |  1 file changed, 7 insertions(+), 1 deletion(-) |
 | batch-f466807e25 | #610 整数下划线字符串保留 | 158,090 | PASS |  1 file changed, 16 insertions(+) |
 | batch-096148f894 | #539 多行串裸回车转义拒绝 | 293,196 | PASS |  2 files changed, 21 insertions(+), 1 deletion(-) |
+| batch-87fc86a8d1 | #732 删内联表嵌套点键后无效 TOML | 2,050,000 | FAIL(5红) | 七杀 2.0M 定案 FAIL：四杀零写→熔断恢复→31 行正确结构未收口（行为革命归因链归档 complexity_wall_732.md） |
 | batch-c07c0c15c4 | #642 CRLF 混合换行行列表报错 | 151,581 | PASS |  1 file changed, 22 insertions(+), 8 deletions(-) |
-| batch-87fc86a8d1 | #732 删内联表嵌套点键后无效 TOML | 0 | FAIL(5红) |  1 file changed, 1 insertion(+), 3 deletions(-) |
+| batch-be3b7a68d0 | 换行分割二次型 DoS | 67,547 | PASS |  1 file changed, 64 insertions(+), 30 deletions(-) |
+| batch-3512a9d869 | 畸形分组输入格式化崩 | 125,722 | PASS |  2 files changed, 5 insertions(+), 4 deletions(-) |
+| batch-bb3c50a52d | PHP 输出美元符未转义 CVE | 41,272 | PASS |  1 file changed, 3 insertions(+), 1 deletion(-) |
+| batch-20caed8316 | CLI 格式错时截断文件 | 62,494 | PASS |  1 file changed, 13 insertions(+), 8 deletions(-) |
+| batch-759ca3f2ba | #744 数字后非 TOML 空白拒绝 | 63,396 | PASS |  1 file changed, 6 insertions(+) |
+| batch-cb9cb4c4a4 | #726 dumps 写 str 子类底层字符 | 63,699 | PASS |  1 file changed, 4 insertions(+), 2 deletions(-) |
+| batch-f91f20ca95 | #694 点键后乱序表头 | 425,916 | FAIL(1红) |  1 file changed, 6 insertions(+), 1 deletion(-) |
+| batch-d41d237103 | #631 表数组切片赋值序列化 | 66,423 | PASS |  1 file changed, 24 insertions(+), 1 deletion(-) |
+| batch-55d07680ca | 乱序表更新丢 sibling | 391,412 | FAIL(12红) | 无改动 |
+| batch-29c31d2d08 | 表数组间隔的乱序超表排序 | 332,958 | PASS |  1 file changed, 1 insertion(+), 1 deletion(-) |
+| batch-1c551e5d2e | Container/Table 缺 __deepcopy__ | 442,853 | FAIL(1红) | 无改动 |
+| batch-67fcf64047 | #1308 bucket falsey validator | 16,407 | PASS |  1 file changed, 1 insertion(+), 1 deletion(-) |
 
-**真实修复率：33/34**（含手工两杀）
+**真实修复率：42/46**（含手工两杀）
 
-> 生成时间 2026-12-25 21:30 · 判定解读由人写（数据不说话，人说话）
+> 生成时间 2026-12-26 04:28 · 判定解读由人写（数据不说话，人说话）
+| batch-be3b7a68d0 | 换行分割二次型 DoS | 67,547 | PASS | 刀口同构：二次型 DoS 修法（64 行重构型——性能 bug 走独立判定） |
+| batch-3512a9d869 | 畸形分组输入格式化崩 | 125,722 | PASS | 刀口同构：畸形分组容错（9 行） |
+| batch-bb3c50a52d | PHP 输出美元符未转义 CVE | 41,272 | PASS | 刀口同构：美元符转义入 escape 映射（4 行） |
+| batch-20caed8316 | CLI 格式错时截断文件 | 62,494 | PASS | 刀口同构：格式错先读后写防截断（18 行） |
+| batch-759ca3f2ba | #744 数字后非 TOML 空白拒绝 | 63,396 | PASS | 刀口同构异曲：isspace 提前拒 vs 上游 strip 比较（语义等价） |
+| batch-cb9cb4c4a4 | #726 dumps 写 str 子类底层字符 | 63,699 | PASS | 刀口与人类一字不差（str.__str__ 解箱——第十例） |
+| batch-f91f20ca95 | #694 点键后乱序表头 | 425,916 | FAIL(1红) | FAIL(1红) 复杂度墙第二梯队：乱序表族 426k |
+| batch-d41d237103 | #631 表数组切片赋值序列化 | 66,423 | PASS | 刀口同构：AoT 切片赋值序列化（24 行） |
+| batch-55d07680ca | 乱序表更新丢 sibling | 391,412 | FAIL(12红) | FAIL(12红) 复杂度墙第二梯队：sibling 保留 391k |
+| batch-29c31d2d08 | 表数组间隔的乱序超表排序 | 332,958 | PASS | 刀口与人类一字不差（isinstance 2 行全同——第十一例） |
+| batch-1c551e5d2e | Container/Table 缺 __deepcopy__ | 442,853 | FAIL(1红) | FAIL(1红) 复杂度墙第二梯队：__deepcopy__ 443k |
+| batch-67fcf64047 | #1308 bucket falsey validator | 16,407 | PASS | 刀口与人类一字不差（is None 三元同代码——第十二例） |
