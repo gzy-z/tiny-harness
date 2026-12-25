@@ -108,6 +108,24 @@ TASKS = [
     ("python-poetry/tomlkit", "096148f894", "#539 多行串裸回车转义拒绝"),
     ("python-poetry/tomlkit", "87fc86a8d1", "#732 删内联表嵌套点键后无效 TOML"),
     ("python-poetry/tomlkit", "c07c0c15c4", "#642 CRLF 混合换行行列表报错"),
+    # 卡库冲刺营（Day35：冲 50 的最后一段——已勘察三库混编 14 脉，
+    # 候选池 sqlparse 19/tomlkit 23/more-it 5 里验双文件后入列；
+    # d1d8060274/ef2012a5ee 无测试=无指控书弃；53185f23d7 等 4 条
+    # 补勘察撞配额干涸，下窗口回填 3 条补齐 17）
+    ("andialbrecht/sqlparse", "be3b7a68d0", "换行分割二次型 DoS"),
+    ("andialbrecht/sqlparse", "3512a9d869", "畸形分组输入格式化崩"),
+    ("andialbrecht/sqlparse", "bb3c50a52d", "PHP 输出美元符未转义 CVE"),
+    ("andialbrecht/sqlparse", "20caed8316", "CLI 格式错时截断文件"),
+    ("python-poetry/tomlkit", "759ca3f2ba", "#744 数字后非 TOML 空白拒绝"),
+    ("python-poetry/tomlkit", "cb9cb4c4a4", "#726 dumps 写 str 子类底层字符"),
+    ("python-poetry/tomlkit", "ce90030aad", "#721 bytes 严格 UTF-8 解码"),
+    ("python-poetry/tomlkit", "f91f20ca95", "#694 点键后乱序表头"),
+    ("python-poetry/tomlkit", "d41d237103", "#631 表数组切片赋值序列化"),
+    ("python-poetry/tomlkit", "55d07680ca", "乱序表更新丢 sibling"),
+    ("python-poetry/tomlkit", "29c31d2d08", "表数组间隔的乱序超表排序"),
+    ("python-poetry/tomlkit", "1c551e5d2e", "Container/Table 缺 __deepcopy__"),
+    ("more-itertools/more-itertools", "50c9b147c9", "random_product 负 repeat 校验"),
+    ("more-itertools/more-itertools", "67fcf64047", "#1308 bucket falsey validator"),
 ]
 
 
